@@ -1,15 +1,13 @@
 # Сайт «Двери на заказ» с ИИ-рендером
 
-Хостинг: **Cloudflare Pages** (бесплатно). Нейросеть: **Google Gemini** (Nano Banana).
+Хостинг: **Cloudflare Workers** (бесплатно). Нейросеть: **Google Gemini** (Nano Banana).
 
 | Папка / файл | Что это |
 |---|---|
 | `public/index.html` | Сам сайт: примерочная, конструктор двери, рендер, заявка |
-| `functions/api/render.js` | Отправляет кадр «комната + эскиз двери» в Gemini и возвращает фотореалистичное фото |
-| `functions/api/design.js` | Превращает описание клиента в параметры двери |
-| `functions/api/health.js` | Сообщает странице, что ИИ подключён |
-| `lib/gemini.js` | Общий код: запросы к Gemini, лимиты, защита |
-| `wrangler.toml` | Настройки Cloudflare |
+| `src/worker.js` | Сервер: отдаёт сайт и обрабатывает `/api/render`, `/api/design`, `/api/health` |
+| `lib/gemini.js` | Запросы к Gemini, лимиты, защита |
+| `wrangler.jsonc` | Настройки Cloudflare |
 
 Ключ Gemini хранится **только в настройках Cloudflare**, в коде и в браузере клиента его нет.
 
@@ -20,19 +18,11 @@ Google не выдаёт ключи в России, а в Армении выд
 3. Для картинок нужно включить оплату: в AI Studio раздел **Billing**, привязать карту.
 4. Сразу поставить лимит расходов (бюджет) в Google Cloud Billing, например $10 в месяц.
 
-## Шаг 2. Публикация на Cloudflare Pages
-1. Зайдите на https://dash.cloudflare.com/sign-up и зарегистрируйтесь (почта + пароль).
-2. Слева **Workers & Pages → Create → Pages → Connect to Git**.
-3. Подключите GitHub и выберите репозиторий `dveri-site`.
-4. Настройки сборки:
-   - Framework preset: **None**
-   - Build command: *(оставить пустым)*
-   - Build output directory: `public`
-5. Ниже **Environment variables → Add**: имя `GEMINI_API_KEY`, значение — ключ, нажмите **Encrypt**.
-6. **Save and Deploy**. Через минуту сайт откроется по адресу вида `dveri-site.pages.dev`.
-7. Если позже рендер выдаёт ошибку про регион: **Settings → Functions → Placement → Smart**.
-
-Свой домен (например, `.am`) подключается в **Custom domains**.
+## Шаг 2. Публикация на Cloudflare
+1. https://dash.cloudflare.com → **Workers & Pages → Create → Import a repository** → GitHub → `dveri-site`.
+2. Build command — пусто, Deploy command — `npx wrangler deploy`, Root directory — `/`. **Deploy**.
+3. Ключ: проект → **Settings → Variables and Secrets → Add** → тип **Secret**, имя `GEMINI_API_KEY`, значение — ключ → **Deploy**.
+4. Адрес сайта — на вкладке **Overview** (вида `dveri-site.<ваше-имя>.workers.dev`). Свой домен — вкладка **Domains**.
 
 ## Шаг 3. Контакты
 В `public/index.html` в начале скрипта впишите номер WhatsApp мастера:
@@ -51,7 +41,7 @@ const WA_NUMBER='';   // без «+», например 37491123456
 | `GEMINI_LEGACY_IMAGE_MODEL` | `gemini-2.5-flash-image` | Запасная модель |
 | `GEMINI_TEXT_MODEL` | `gemini-2.5-flash` | Модель для подбора по описанию |
 
-Ошибки Gemini видны в Cloudflare: проект → **Functions → Real-time logs**.
+Ошибки Gemini видны в Cloudflare: проект → **Observability → Logs**.
 
 ## Запуск на своём компьютере (для разработчика)
 Создайте файл `.dev.vars` со строкой `GEMINI_API_KEY=...` и выполните `npm run dev`.
