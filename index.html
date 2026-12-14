@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Двери на заказ</title>
+<meta name="claude:search" content="Сайт столярной мастерской деревянных дверей на заказ с примерочной: посетитель загружает фото комнаты, собирает дверь (стиль, порода дерева, отделка, филёнки, стекло, фурнитура) или описывает её словами для нейросети и видит детальную дверь в проёме. Готовит кадр и описание для фотореалистичного рендера и заявку в WhatsApp или Telegram. Русский и армянский языки, ореховая палитра.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Manrope:wght@400;600;700&family=Noto+Sans+Armenian:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#14100c);--ink:light-dark(#1d140d,#f1e8dc);--mute:light-dark(#6b5d50,#b3a594);--line:light-dark(#e4dcd0,#3a2d22);--card:light-dark(#fff,#1d1610);--wal:#2b1a10;--wal2:#3a2516;--on:#f3e9dc;--acc:#ff5a1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Noto Sans Armenian",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,"Noto Sans Armenian",Manrope,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,4.2vw,46px)}h2{font-size:clamp(26px,3.4vw,40px)}h3{font-size:18px}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* шапка */
+header{background:var(--wal);color:var(--on);padding:10px max(5vw,16px)}
+header .in{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-family:Unbounded,"Noto Sans Armenian",sans-serif;font-weight:600;font-size:18px;display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo i{display:block;width:18px;height:28px;border:3px solid var(--acc);border-radius:2px;position:relative}
+.logo i:after{content:"";position:absolute;right:2px;top:11px;width:3px;height:3px;background:var(--acc);border-radius:50%}
+nav{display:flex;gap:18px;flex-wrap:wrap}
+nav a{text-decoration:none;opacity:.85;min-height:44px;display:flex;align-items:center}
+nav a:hover{opacity:1}
+@media(max-width:640px){nav{display:none}}
+a.btn{text-decoration:none}
+.lang{display:flex;border:1px solid rgba(255,255,255,.25);border-radius:999px;overflow:hidden}
+.lang button{background:none;border:0;color:var(--on);padding:0 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--acc);color:#1a0d05;font-weight:700}
+
+/* примерочная */
+#fit{background:var(--wal);color:var(--on);padding-top:8px}
+#fit .head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+#fit .head p{margin:8px 0 0;max-width:62ch;color:#d9c9b5}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:min(74vh,720px);min-height:420px;border-radius:14px;overflow:hidden;background:#1a110a;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage>svg.room,.stage>img,.stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#dw{position:absolute;cursor:grab;transform-origin:50% 100%;will-change:transform}
+#dw.drag{cursor:grabbing}
+#dw svg{display:block;height:100%;width:auto}
+.tag{position:absolute;left:12px;top:12px;background:rgba(20,12,6,.72);color:#f3e9dc;font-size:13px;padding:6px 10px;border-radius:8px;pointer-events:none}
+.hint{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(20,12,6,.8);color:#f3e9dc;font-size:14px;padding:10px 12px;border-radius:8px;display:none}
+.srcrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:transparent;color:var(--on);display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.btn:hover{border-color:#fff}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#1a0d05}
+.btn[hidden]{display:none}
+.sl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.sl label{font-size:13px;color:#d9c9b5;display:grid;gap:2px}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+.ctl{display:grid;gap:16px}
+.grp b{display:block;font-size:13px;font-weight:600;color:#d9c9b5;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--wal2);color:var(--on);display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.chip:hover{border-color:rgba(255,255,255,.5)}
+.chip[aria-pressed=true]{background:var(--on);color:var(--wal);border-color:var(--on);font-weight:700}
+.chip s{display:block;width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.3);text-decoration:none}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.two label{font-size:13px;color:#d9c9b5;display:grid;gap:4px}
+select{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:var(--wal2);color:var(--on);padding:0 10px}
+.sum{border-top:1px solid rgba(255,255,255,.18);padding-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.sum span{color:#d9c9b5;font-size:14px;flex:1 1 220px}
+
+/* как это работает */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:24px}
+@media(max-width:720px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps div{border-top:4px solid var(--ink);padding-top:14px}
+.steps p{margin:8px 0 0;color:var(--mute)}
+
+/* породы */
+#woods{background:var(--card);border-block:1px solid var(--line)}
+.wl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px;margin-top:24px}
+.wl div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:start}
+.wl s{display:block;height:96px;border-radius:6px;text-decoration:none}
+.wl p{margin:4px 0 0;color:var(--mute);font-size:15px}
+
+/* заявка */
+#order .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:900px){#order .grid{grid-template-columns:minmax(0,1fr)}}
+form{display:grid;gap:12px}
+form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+form input,form textarea,form select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+form .ck{display:flex;gap:10px;align-items:center;font-weight:400}
+form .ck input{min-height:0;width:22px;height:22px;accent-color:var(--acc)}
+.cfg{background:var(--wal);color:var(--on);border-radius:14px;padding:18px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;align-items:center}
+.cfg ul{margin:0;padding:0;list-style:none;font-size:14px;display:grid;gap:3px}
+.cfg li span{color:#d9c9b5}
+#mini svg{width:100%;height:auto;display:block}
+.out{border:2px solid var(--acc);border-radius:14px;padding:16px;display:grid;gap:10px}
+.out[hidden]{display:none}
+.out textarea{width:100%;min-height:200px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font-size:14px}
+.out .row{display:flex;gap:8px;flex-wrap:wrap}
+.out .btn{color:var(--ink);border-color:var(--line)}
+.out .btn.main{color:#1a0d05}
+.note{font-size:13px;color:var(--mute)}
+.act{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.act .btn{color:var(--ink);border-color:var(--line)}
+.act .btn.main{color:#1a0d05}
+
+#render .grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:900px){#render .grid{grid-template-columns:minmax(0,1fr)}}
+.shot{border-radius:14px;background:var(--card);border:1px dashed var(--line);min-height:260px;display:grid;place-items:center;overflow:hidden;color:var(--mute);text-align:center;padding:0}
+.shot img{display:block;width:100%;height:auto}
+#render textarea{width:100%;min-height:190px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font-size:14px}
+.rc{display:grid;gap:12px;align-content:start}
+#aiT{width:100%;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:var(--wal2);color:var(--on);padding:10px 12px;resize:vertical}
+#aiT::placeholder{color:#a8977f}
+.aiRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.aiRow span{font-size:14px;color:#d9c9b5;flex:1 1 200px}
+footer{background:var(--wal);color:var(--on)}
+footer .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+@media(max-width:720px){footer .in{grid-template-columns:minmax(0,1fr)}}
+footer p{margin:6px 0 0;color:#d9c9b5}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="in">
+    <div class="logo"><i></i><span data-i="brand">Массив · двери на заказ</span></div>
+    <nav>
+      <a href="#fit" data-i="n1">Примерочная</a>
+      <a href="#render" data-i="n5">Рендер</a>
+      <a href="#how" data-i="n2">Как заказать</a>
+      <a href="#woods" data-i="n3">Породы</a>
+      <a href="#order" data-i="n4">Заявка</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Язык">
+      <button id="l-ru" aria-pressed="true">RU</button>
+      <button id="l-hy" aria-pressed="false">ՀԱՅ</button>
+    </div>
+  </div>
+</header>
+
+<section id="fit" class="band">
+  <div class="in">
+    <div class="head">
+      <div>
+        <h1 data-i="h1">Примерьте дверь в своём помещении</h1>
+        <p data-i="lead">Двери из массива любого дизайна, сделанные в нашем цеху. Включите камеру или загрузите фото проёма, соберите дверь и передвиньте её на место.</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="stage" id="stage">
+          <svg class="room" id="room" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9e2d6"/><stop offset="1" stop-color="#cfc4b3"/></linearGradient>
+              <linearGradient id="flr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5f3c"/><stop offset="1" stop-color="#6e4628"/></linearGradient>
+              <radialGradient id="sun" cx=".2" cy=".3" r=".6"><stop offset="0" stop-color="#fff6e0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/></radialGradient>
+            </defs>
+            <rect width="800" height="760" fill="url(#wall)"/>
+            <rect width="800" height="760" fill="url(#sun)"/>
+            <rect y="736" width="800" height="24" fill="#f4efe7"/>
+            <rect y="758" width="800" height="3" fill="#bfb3a1"/>
+            <rect y="760" width="800" height="140" fill="url(#flr)"/>
+            <g stroke="#5a3820" stroke-width="2" opacity=".55">
+              <path d="M400 760 L-200 900 M400 760 L100 900 M400 760 L250 900 M400 760 L400 900 M400 760 L550 900 M400 760 L700 900 M400 760 L1000 900"/>
+            </g>
+            <ellipse cx="400" cy="770" rx="230" ry="10" fill="#000" opacity=".18"/>
+            <g transform="translate(660 560)">
+              <path d="M10 200 L60 200 L54 120 L16 120Z" fill="#c4633a"/>
+              <path d="M16 120 L54 120 L52 132 L18 132Z" fill="#000" opacity=".15"/>
+              <path d="M35 122 C10 80 -20 60 -30 10 C0 40 20 60 35 110 C40 60 50 20 80 -20 C70 40 55 80 38 122Z" fill="#4c7a3d"/>
+              <path d="M35 122 C40 80 60 50 100 40 C80 70 60 95 40 122Z" fill="#3d6531"/>
+            </g>
+            <ellipse cx="700" cy="762" rx="40" ry="6" fill="#000" opacity=".2"/>
+          </svg>
+          <div id="dw" role="img" aria-label="Дверь"></div>
+          <div class="tag" id="tag" data-i="tagEx">Пример комнаты · загрузите своё фото</div>
+          <div class="hint" id="hint"></div>
+        </div>
+        <div class="srcrow">
+          <button class="btn main" id="cam" data-i="cam">Включить камеру</button>
+          <button class="btn" id="snap" hidden data-i="snap">Стоп-кадр</button>
+          <label class="btn" for="pic" style="cursor:pointer"><span data-i="pic">Фото помещения</span></label>
+          <input type="file" id="pic" accept="image/*" capture="environment" hidden>
+          <button class="btn" id="reset" data-i="reset">Сбросить положение</button>
+        </div>
+        <div class="sl">
+          <label><span data-i="sS">Размер</span><input type="range" id="sS" min="20" max="120" step="1"></label>
+          <label><span data-i="sR">Поворот</span><input type="range" id="sR" min="-45" max="45" step="1"></label>
+          <label><span data-i="sB">Освещение</span><input type="range" id="sB" min="50" max="130" step="1"></label>
+        </div>
+      </div>
+
+      <div class="ctl" id="ctl">
+        <div class="grp" id="aiBox" hidden><b data-i="aiH">Опишите дверь своими словами</b><textarea id="aiT" rows="2"></textarea><div class="aiRow"><button class="btn main" id="aiGo" data-i="aiGo">Собрать дверь</button><span id="aiMsg"></span></div></div>
+        <div class="grp"><b data-i="gPre">Готовые идеи</b><div class="chips" id="pre"></div></div>
+        <div id="groups" class="ctl"></div>
+        <div class="two">
+          <label><span data-i="gW">Ширина полотна</span><select id="w"></select></label>
+          <label><span data-i="gH">Высота полотна</span><select id="h"></select></label>
+        </div>
+        <div class="sum">
+          <span data-i="price">Цена в драмах — после замера: зависит от породы, размера и сложности.</span>
+          <a class="btn main" href="#order" data-i="toOrder">Заказать эту дверь</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="render" class="band">
+  <div class="in">
+    <h2 data-i="rH">Фотореалистичный рендер</h2>
+    <p class="note" data-i="rP" style="margin:8px 0 22px;font-size:15px;max-width:70ch">Нейросеть превращает рисунок двери в фото: та же комната, тот же ракурс, настоящее дерево и свет. Сначала соберите дверь и поставьте её на место в примерочной.</p>
+    <div class="grid">
+      <div class="shot" id="shot"><span data-i="rEmpty">Здесь появится кадр с вашей дверью</span></div>
+      <div class="rc">
+        <div class="act"><button class="btn main" id="rGo" data-i="rGo">Подготовить кадр для рендера</button><button class="btn main" id="rReal" hidden data-i="rReal">Создать фотореалистичное фото</button><button class="btn" id="rAi" hidden data-i="rAi">Уточнить описание по фото</button></div>
+        <div class="act" id="rRes" hidden><button class="btn" id="rTog" data-i="rShowS">Показать эскиз</button><a class="btn" id="rDl" download="dver-render.jpg" data-i="rDl">Скачать фото</a></div>
+        <label class="note" for="rprompt" data-i="rPL">Описание для нейросети</label>
+        <textarea id="rprompt" readonly></textarea>
+        <div class="act"><button class="btn" id="rCopy" data-i="rCopy">Скопировать описание</button><span class="note" id="rMsg"></span></div>
+        <p class="note" id="rNoteP" data-i="rNote">Сама генерация фото включится, когда сайт будет на своём хостинге и подключён к нейросети для изображений. Пока кадр и описание можно вручную загрузить в ChatGPT или Gemini и получить рендер там.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="band">
+  <div class="in">
+    <h2 data-i="howH">Как заказать</h2>
+    <div class="steps">
+      <div><h3 data-i="s1h">Примерьте</h3><p data-i="s1p">Наведите камеру на проём или загрузите фото. Дверь можно передвинуть пальцем, изменить размер и угол.</p></div>
+      <div><h3 data-i="s2h">Соберите</h3><p data-i="s2p">Выберите стиль, породу дерева, отделку, филёнки, стекло и фурнитуру. Можно начать с готовой идеи.</p></div>
+      <div><h3 data-i="s3h">Оставьте заявку</h3><p data-i="s3p">Мастер свяжется в WhatsApp или Telegram, приедет на замер и назовёт точную цену и срок.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="woods" class="band">
+  <div class="in">
+    <h2 data-i="woodH">Из чего делаем</h2>
+    <div class="wl" id="wl"></div>
+  </div>
+</section>
+
+<section id="order" class="band">
+  <div class="in">
+    <h2 data-i="ordH">Заявка на дверь</h2>
+    <p class="note" data-i="ordP" style="margin:8px 0 22px;font-size:15px">Выбранная дверь уже прикреплена к заявке. Достаточно имени и телефона.</p>
+    <div class="grid">
+      <div style="display:grid;gap:16px">
+        <div class="cfg"><div id="mini"></div><ul id="cfgl"></ul></div>
+        <div class="out" id="out" hidden>
+          <b data-i="outH">Заявка готова</b>
+          <textarea id="txt" readonly></textarea>
+          <div class="row">
+            <a class="btn main" id="wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="btn" id="tg" href="#" target="_blank" rel="noopener">Telegram</a>
+            <button class="btn" id="copy" type="button" data-i="copy">Скопировать текст</button>
+          </div>
+          <p class="note" id="outNote" data-i="outNote">В прототипе заявка никуда не уходит сама: кнопки открывают мессенджер с готовым текстом. Номер мастера пока не указан.</p>
+        </div>
+      </div>
+      <form id="f" novalidate>
+        <label><span data-i="fN">Имя</span><input id="fn" autocomplete="name" required></label>
+        <label><span data-i="fP">Телефон</span><input id="fp" type="tel" autocomplete="tel" placeholder="+374" required></label>
+        <label><span data-i="fC">Город или район</span><input id="fc" autocomplete="address-level2"></label>
+        <label class="ck"><input type="checkbox" id="fm" checked><span data-i="fM">Нужен выезд на замер</span></label>
+        <label><span data-i="fK">Комментарий</span><textarea id="fk" rows="3"></textarea></label>
+        <div class="act"><button class="btn main" type="submit" data-i="send">Подготовить заявку</button><span class="note" id="err"></span></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="in">
+    <div><div class="logo"><i></i><span data-i="brand">Массив · двери на заказ</span></div><p data-i="fAbout">Столярный цех: межкомнатные и входные двери из массива по вашим размерам и эскизам.</p></div>
+    <div><b data-i="fCont">Связь</b><p>WhatsApp · Telegram · Viber<br>+374 55 555 555</p></div>
+    <div><b data-i="fWhere">Где мы</b><p data-i="fAddr">Армения · адрес цеха уточняется</p><p class="note" style="color:#b3a594" data-i="fSample">Название, номер и адрес — примеры, заменим на настоящие.</p></div>
+  </div>
+</footer>
+
+<input type="file" id="pic2" accept="image/*" hidden>
+<script>
+{
+/* Номер мастера для WhatsApp без «+», например 37491123456. Пока пусто. */
+const WA_NUMBER='';
+const TG_USER='';
+
+const T={
+ru:{brand:'Массив · двери на заказ',n1:'Примерочная',n2:'Как заказать',n3:'Породы',n4:'Заявка',h1:'Примерьте дверь в своём помещении',lead:'Двери из массива любого дизайна, сделанные в нашем цеху. Включите камеру или загрузите фото проёма, соберите дверь и передвиньте её на место.',tagEx:'Пример комнаты · загрузите своё фото',tagPh:'Ваше фото · двигайте дверь пальцем',tagCam:'Камера · нажмите «Стоп-кадр», чтобы зафиксировать',n5:'Рендер',aiH:'Опишите дверь своими словами',aiPh:'Например: светлая дверь из ясеня в скандинавском стиле, со стеклом и чёрной ручкой',aiGo:'Собрать дверь',aiWait:'Подбираю…',aiErr:'Не получилось, попробуйте ещё раз.',aiBusy:'Слишком много запросов, подождите минуту.',rH:'Фотореалистичный рендер',rP:'Нейросеть превращает рисунок двери в фото: та же комната, тот же ракурс, настоящее дерево и свет. Сначала соберите дверь и поставьте её на место в примерочной.',rEmpty:'Здесь появится кадр с вашей дверью',rGo:'Подготовить кадр для рендера',rAi:'Уточнить описание по фото',rPL:'Описание для нейросети',rCopy:'Скопировать описание',rNote:'Сама генерация фото включится, когда сайт будет на своём хостинге и подключён к нейросети для изображений. Пока кадр и описание можно вручную загрузить в ChatGPT или Gemini и получить рендер там.',rWait:'Смотрю на фото…',rDone:'Описание дополнено по фото.',rReal:'Создать фотореалистичное фото',rRun:'Нейросеть рисует, обычно 10–40 секунд…',rFail:'Не получилось создать фото. Попробуйте ещё раз через минуту.',rLimit:'Лимит рендеров на этот час исчерпан, попробуйте позже.',rOk:'Готово. Это изображение нейросети: реальная дверь будет сделана по замеру.',rDl:'Скачать фото',rShowS:'Показать эскиз',rShowR:'Показать рендер',cam:'Включить камеру',camOff:'Выключить камеру',snap:'Стоп-кадр',pic:'Фото помещения',reset:'Сбросить положение',sS:'Размер',sR:'Поворот',sB:'Освещение',gPre:'Готовые идеи',gW:'Ширина полотна',gH:'Высота полотна',price:'Цена в драмах — после замера: зависит от породы, размера и сложности.',toOrder:'Заказать эту дверь',howH:'Как заказать',s1h:'Примерьте',s1p:'Наведите камеру на проём или загрузите фото. Дверь можно передвинуть пальцем, изменить размер и угол.',s2h:'Соберите',s2p:'Выберите стиль, породу дерева, отделку, филёнки, стекло и фурнитуру. Можно начать с готовой идеи.',s3h:'Оставьте заявку',s3p:'Мастер свяжется в WhatsApp или Telegram, приедет на замер и назовёт точную цену и срок.',woodH:'Из чего делаем',ordH:'Заявка на дверь',ordP:'Выбранная дверь уже прикреплена к заявке. Достаточно имени и телефона.',outH:'Заявка готова',copy:'Скопировать текст',copied:'Скопировано',outNote:'В прототипе заявка никуда не уходит сама: кнопки открывают мессенджер с готовым текстом. Номер мастера пока не указан.',fN:'Имя',fP:'Телефон',fC:'Город или район',fM:'Нужен выезд на замер',fK:'Комментарий',send:'Подготовить заявку',errReq:'Укажите имя и телефон.',fAbout:'Столярный цех: межкомнатные и входные двери из массива по вашим размерам и эскизам.',fCont:'Связь',fWhere:'Где мы',fAddr:'Армения · адрес цеха уточняется',fSample:'Название, номер и адрес — примеры, заменим на настоящие.',camFail:'Камера здесь недоступна. Сфотографируйте проём — кнопка «Фото помещения» откроет камеру телефона.',mm:'мм',door:'Дверь',
+g:{style:'Стиль',wood:'Порода дерева',finish:'Отделка',paint:'Цвет эмали',panels:'Филёнки',glass:'Стекло',handle:'Ручка',metal:'Металл фурнитуры',hinge:'Петли'},
+o:{classic:'Классика',shaker:'Шейкер',modern:'Модерн',glazed:'Со стеклом',arch:'Арка',rustic:'Рустик',oak:'Дуб',ash:'Ясень',walnut:'Орех',pine:'Сосна',beech:'Бук',cherry:'Вишня',larch:'Лиственница',oil:'Масло',light:'Светлая тонировка',dark:'Тёмная тонировка',paint:'Эмаль',white:'Белый',ivory:'Слоновая кость',graphite:'Графит',sage:'Шалфей',blue:'Синий',black:'Чёрный',wine:'Бордо',none:'Нет',frost:'Матовое',clear:'Прозрачное',grid:'С раскладкой',lever:'Нажимная',knob:'Кноб',pull:'Скоба',brass:'Латунь',chrome:'Хром',bronze:'Бронза',L:'Слева',R:'Справа'},
+pre:['Классика в дубе','Белый шейкер','Орех модерн','Сельский рустик'],
+wd:{oak:'Прочный и тяжёлый, выразительная текстура. Подходит для входных и межкомнатных дверей.',ash:'Светлый, упругий, с ярким рисунком волокон. Хорошо держит тонировку.',walnut:'Тёмный и благородный, с мягким шоколадным оттенком.',pine:'Тёплый и лёгкий, самый доступный. Мягче твёрдых пород.',beech:'Плотный, ровный, почти без рисунка. Хорош под эмаль и тонировку.',cherry:'Красноватый, со временем благородно темнеет.',larch:'Смолистая и плотная, устойчива к влаге.'}},
+hy:{brand:'Մասիվ · դռներ պատվերով',n1:'Փորձարկում',n2:'Ինչպես պատվիրել',n3:'Փայտ',n4:'Հայտ',h1:'Փորձեք դուռը ձեր սենյակում',lead:'Ցանկացած դիզայնի մասիվ փայտե դռներ՝ պատրաստված մեր արտադրամասում։ Միացրեք տեսախցիկը կամ վերբեռնեք բացվածքի լուսանկարը, հավաքեք դուռը և տեղադրեք այն։',tagEx:'Օրինակ սենյակ · վերբեռնեք ձեր լուսանկարը',tagPh:'Ձեր լուսանկարը · տեղաշարժեք դուռը մատով',tagCam:'Տեսախցիկ · սեղմեք «Կադր», որ ֆիքսեք',n5:'Ռենդեր',aiH:'Նկարագրեք դուռը ձեր բառերով',aiPh:'Օրինակ՝ բաց գույնի հացենու դուռ սկանդինավյան ոճով, ապակիով և սև բռնակով',aiGo:'Հավաքել դուռը',aiWait:'Ընտրում եմ…',aiErr:'Չստացվեց, փորձեք կրկին։',aiBusy:'Շատ հարցումներ են, սպասեք մեկ րոպե։',rH:'Ֆոտոռեալիստիկ ռենդեր',rP:'Նեյրոցանցը դռան նկարը վերածում է լուսանկարի՝ նույն սենյակը, նույն անկյունը, իրական փայտ և լույս։ Նախ հավաքեք դուռը և տեղադրեք այն։',rEmpty:'Այստեղ կհայտնվի կադրը ձեր դռով',rGo:'Պատրաստել կադրը ռենդերի համար',rAi:'Ճշտել նկարագրությունը լուսանկարով',rPL:'Նկարագրություն նեյրոցանցի համար',rCopy:'Պատճենել նկարագրությունը',rNote:'Լուսանկարի գեներացիան կմիանա, երբ կայքը լինի սեփական հոսթինգում և միացված լինի պատկերների նեյրոցանցին։ Առայժմ կադրն ու նկարագրությունը կարելի է ձեռքով բեռնել ChatGPT կամ Gemini։',rWait:'Նայում եմ լուսանկարին…',rDone:'Նկարագրությունը լրացված է։',rReal:'Ստեղծել ֆոտոռեալիստիկ նկար',rRun:'Նեյրոցանցը նկարում է, սովորաբար 10–40 վայրկյան…',rFail:'Չստացվեց ստեղծել նկարը։ Փորձեք մեկ րոպե անց։',rLimit:'Այս ժամվա ռենդերների սահմանաչափը սպառված է, փորձեք ավելի ուշ։',rOk:'Պատրաստ է։ Սա նեյրոցանցի պատկեր է․ իրական դուռը կպատրաստվի ըստ չափագրման։',rDl:'Ներբեռնել նկարը',rShowS:'Ցույց տալ էսքիզը',rShowR:'Ցույց տալ ռենդերը',cam:'Միացնել տեսախցիկը',camOff:'Անջատել տեսախցիկը',snap:'Կադր',pic:'Սենյակի լուսանկար',reset:'Վերադարձնել տեղը',sS:'Չափը',sR:'Պտույտ',sB:'Լուսավորություն',gPre:'Պատրաստի գաղափարներ',gW:'Փեղկի լայնություն',gH:'Փեղկի բարձրություն',price:'Գինը դրամով՝ չափագրումից հետո․ կախված է փայտից, չափից և բարդությունից։',toOrder:'Պատվիրել այս դուռը',howH:'Ինչպես պատվիրել',s1h:'Փորձեք',s1p:'Ուղղեք տեսախցիկը բացվածքին կամ վերբեռնեք լուսանկար։ Դուռը կարելի է տեղաշարժել մատով, փոխել չափը և անկյունը։',s2h:'Հավաքեք',s2p:'Ընտրեք ոճը, փայտը, մշակումը, ֆիլենկաները, ապակին և կահույքը։ Կարող եք սկսել պատրաստի գաղափարից։',s3h:'Թողեք հայտ',s3p:'Վարպետը կկապվի WhatsApp-ով կամ Telegram-ով, կգա չափագրման և կասի ճշգրիտ գինն ու ժամկետը։',woodH:'Ինչից ենք պատրաստում',ordH:'Հայտ դռան համար',ordP:'Ընտրված դուռն արդեն կցված է հայտին։ Բավական է անունը և հեռախոսը։',outH:'Հայտը պատրաստ է',copy:'Պատճենել տեքստը',copied:'Պատճենված է',outNote:'Նախատիպում հայտն ինքնուրույն չի ուղարկվում․ կոճակները բացում են մեսենջերը պատրաստի տեքստով։ Վարպետի համարը դեռ նշված չէ։',fN:'Անուն',fP:'Հեռախոս',fC:'Քաղաք կամ թաղամաս',fM:'Անհրաժեշտ է չափագրում',fK:'Մեկնաբանություն',send:'Պատրաստել հայտը',errReq:'Նշեք անունը և հեռախոսը։',fAbout:'Ատաղձագործական արտադրամաս․ միջսենյակային և մուտքի դռներ մասիվից՝ ձեր չափերով և էսքիզներով։',fCont:'Կապ',fWhere:'Որտեղ ենք',fAddr:'Հայաստան · արտադրամասի հասցեն ճշտվում է',fSample:'Անունը, համարը և հասցեն օրինակներ են։',camFail:'Տեսախցիկն այստեղ հասանելի չէ։ Լուսանկարեք բացվածքը՝ «Սենյակի լուսանկար» կոճակը կբացի հեռախոսի տեսախցիկը։',mm:'մմ',door:'Դուռ',
+g:{style:'Ոճ',wood:'Փայտի տեսակ',finish:'Մշակում',paint:'Էմալի գույն',panels:'Ֆիլենկաներ',glass:'Ապակի',handle:'Բռնակ',metal:'Մետաղ',hinge:'Ծխնիներ'},
+o:{classic:'Դասական',shaker:'Շեյքեր',modern:'Մոդեռն',glazed:'Ապակիով',arch:'Կամար',rustic:'Ռուստիկ',oak:'Կաղնի',ash:'Հացենի',walnut:'Ընկուզենի',pine:'Սոճի',beech:'Հաճարենի',cherry:'Բալենի',larch:'Խեժափիճի',oil:'Յուղ',light:'Բաց երանգ',dark:'Մուգ երանգ',paint:'Էմալ',white:'Սպիտակ',ivory:'Փղոսկր',graphite:'Գրաֆիտ',sage:'Եղեսպակ',blue:'Կապույտ',black:'Սև',wine:'Բորդո',none:'Չկա',frost:'Փայլատ',clear:'Թափանցիկ',grid:'Վանդակավոր',lever:'Սեղմովի',knob:'Կլոր',pull:'Ձողաձև',brass:'Արույր',chrome:'Քրոմ',bronze:'Բրոնզ',L:'Ձախից',R:'Աջից'},
+pre:['Դասական կաղնի','Սպիտակ շեյքեր','Ընկուզենի մոդեռն','Գյուղական ռուստիկ'],
+wd:{oak:'Ամուր և ծանր, արտահայտիչ նախշով։ Հարմար է մուտքի և միջսենյակային դռների համար։',ash:'Բաց գույնի, առաձգական, վառ նախշով։ Լավ է պահում երանգավորումը։',walnut:'Մուգ և ազնիվ, շոկոլադե երանգով։',pine:'Տաք և թեթև, ամենամատչելին։ Ավելի փափուկ է։',beech:'Խիտ և հարթ, գրեթե առանց նախշի։ Լավ է էմալի համար։',cherry:'Կարմրավուն, ժամանակի հետ մգանում է։',larch:'Խեժոտ և խիտ, դիմացկուն է խոնավության նկատմամբ։'}}};
+
+const WOOD={oak:'#b8864c',ash:'#d2b88e',walnut:'#6b4428',pine:'#dcb478',beech:'#c99a6b',cherry:'#9c5a3a',larch:'#c88a52'};
+const FIN={oil:0,light:.18,dark:-.38,paint:0};
+const PAINT={white:'#f1eee7',ivory:'#e6d9bf',graphite:'#3d4043',sage:'#9aa58c',blue:'#2f4a63',black:'#1f1d1c',wine:'#6a2a2a'};
+const METAL={brass:['#8a6a22','#f3d98a','#b8912f'],black:['#0d0d0d','#5a5a5a','#1a1a1a'],chrome:['#7d848b','#fbfcfd','#a9b0b6'],bronze:['#4e3521','#b08a5f','#6e4c30']};
+const OPTS={style:['classic','shaker','modern','glazed','arch','rustic'],wood:Object.keys(WOOD),finish:Object.keys(FIN),paint:Object.keys(PAINT),panels:['1','2','3','4','6'],glass:['none','frost','clear','grid'],handle:['lever','knob','pull'],metal:Object.keys(METAL),hinge:['L','R']};
+const WS=[600,700,800,900],HS=[2000,2100,2200];
+const PRE=[
+ {style:'classic',wood:'oak',finish:'oil',panels:'4',glass:'none',handle:'lever',metal:'brass'},
+ {style:'shaker',wood:'beech',finish:'paint',paint:'white',panels:'3',glass:'none',handle:'knob',metal:'black'},
+ {style:'modern',wood:'walnut',finish:'oil',panels:'4',glass:'frost',handle:'pull',metal:'black'},
+ {style:'rustic',wood:'pine',finish:'dark',panels:'6',glass:'none',handle:'pull',metal:'black'}];
+const DEF={style:'classic',wood:'oak',finish:'oil',paint:'white',panels:'4',glass:'none',handle:'lever',metal:'brass',hinge:'L',w:800,h:2000,x:50,y:85.5,s:66,r:0,b:100};
+
+let S={...DEF},lang='ru';
+try{const v=JSON.parse(localStorage.getItem('dveri.v1')||'null');if(v)S={...DEF,...v};lang=localStorage.getItem('dveri.lang')||'ru'}catch(e){}
+const save=()=>{try{localStorage.setItem('dveri.v1',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const L=()=>T[lang];
+
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const a=Math.abs(k),D=k<0?[42,22,8]:[255,255,255];r=Math.round(r+(D[0]-r)*a);g=Math.round(g+(D[1]-g)*a);b=Math.round(b+(D[2]-b)*a);return'#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
+const P=a=>`<polygon points="${a.join(' ')}"`;
+
+/* ===== рисунок двери ===== */
+const WOODP={oak:{f:[.05,.003],k:2.4,b:-1.0,rays:1},ash:{f:[.06,.0028],k:3.1,b:-1.3},walnut:{f:[.09,.0045],k:2.3,b:-.85},pine:{f:[.045,.0024],k:3.3,b:-1.45,knots:1},beech:{f:[.22,.009],k:1.7,b:-.65,rays:1},cherry:{f:[.11,.005],k:2.1,b:-.8},larch:{f:[.045,.0026],k:3.5,b:-1.5,knots:1}};
+function door(st,uid,px){
+ const W=st.w/2,H=st.h/2,C=40,s=W*.14,rt=W*.14,rb=W*.24,gap=W*.12;
+ const painted=st.finish==='paint',wp=WOODP[st.wood];
+ const col=painted?PAINT[st.paint]:shade(WOOD[st.wood],FIN[st.finish]);
+ const gop=painted?.04:.3,hop=painted?0:.16,m=METAL[st.metal],seed=Object.keys(WOOD).indexOf(st.wood)*7+3;
+ const VX=-C,VY=-C,VW=W+2*C,VH=H+C+14;
+ const u=id=>`url(#${id}${uid})`;
+ /* слой текстуры (вертикальный или горизонтальный) */
+ const grain=(x,y,w,h,hor)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" filter="${u(hor?'gh':'gv')}" opacity="${gop}"/>`+(hop?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" filter="${u(hor?'lh':'lv')}" opacity="${hop}"/>`:'');
+ let o='',rails=[],joints='';
+ const molding=(x,y,w,h)=>{let r='';[[-12,'#000',.28,2],[-9,'#fff',.22,2.5],[-5,'#000',.18,1.5],[-2,'#fff',.1,1]].forEach(([d,c,a,sw])=>{r+=`<rect x="${x+d}" y="${y+d}" width="${w-2*d}" height="${h-2*d}" fill="none" stroke="${c}" stroke-opacity="${a}" stroke-width="${sw}" rx="1"/>`});return r};
+ const raised=(x,y,w,h)=>{const b=Math.min(30,w*.17,h*.17);return molding(x,y,w,h)+
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity=".05"/>`+
+  P([x,y,x+w,y,x+w-b,y+b,x+b,y+b])+` fill="${u('bt')}"/>`+P([x,y,x+b,y+b,x+b,y+h-b,x,y+h])+` fill="#fff" fill-opacity=".1"/>`+
+  P([x,y+h,x+w,y+h,x+w-b,y+h-b,x+b,y+h-b])+` fill="#000" fill-opacity=".26"/>`+P([x+w,y,x+w,y+h,x+w-b,y+h-b,x+w-b,y+b])+` fill="#000" fill-opacity=".16"/>`+
+  `<path d="M${x+b} ${y+h-b}V${y+b}H${x+w-b}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M${x+b} ${y+h-b}H${x+w-b}V${y+b}" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5"/>`+
+  `<rect x="${x+b}" y="${y+b}" width="${w-2*b}" height="${h-2*b}" fill="${u('pf')}"/>`};
+ const flat=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity=".05"/><rect x="${x}" y="${y}" width="${w}" height="12" fill="${u('st')}"/><rect x="${x}" y="${y}" width="8" height="${h}" fill="${u('sl')}"/><rect x="${x}" y="${y+h-2}" width="${w}" height="2" fill="#fff" fill-opacity=".3"/><rect x="${x+w-2}" y="${y}" width="2" height="${h}" fill="#fff" fill-opacity=".2"/><rect x="${x-1}" y="${y-1}" width="${w+2}" height="${h+2}" fill="none" stroke="#000" stroke-opacity=".35"/>`;
+ const glass=(x,y,w,h,kind,mx,my,arch)=>{
+  const shp=arch?`<path d="M${x} ${y+h}V${y+arch}A${w/2} ${arch} 0 0 1 ${x+w} ${y+arch}V${y+h}Z"`:`<rect x="${x}" y="${y}" width="${w}" height="${h}"`;
+  const id='gq'+uid+Math.round(x)+'_'+Math.round(y);
+  let r=`<clipPath id="${id}">${shp}/></clipPath><g clip-path="url(#${id})">`;
+  if(kind==='frost'){r+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${u('gf')}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" filter="${u('fz')}" opacity=".5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${u('gs')}"/>`}
+  else{r+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${u('gc')}"/><rect x="${x}" y="${y+h*.55}" width="${w}" height="${h*.45}" fill="#1d2a2e" opacity=".35"/>`+
+   `<path d="M${x+w*.1} ${y+h} L${x+w*.62} ${y} L${x+w*.86} ${y} L${x+w*.34} ${y+h}Z" fill="#fff" opacity=".13"/><path d="M${x+w*.42} ${y+h} L${x+w*.94} ${y} L${x+w*1.0} ${y} L${x+w*.48} ${y+h}Z" fill="#fff" opacity=".1"/>`+
+   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${u('gs')}"/>`}
+  if(kind==='grid'){for(let i=1;i<mx;i++){const X=x+w*i/mx;r+=`<rect x="${X-3}" y="${y}" width="10" height="${h}" fill="#000" opacity=".25"/><rect x="${X-6}" y="${y}" width="12" height="${h}" fill="${col}"/><rect x="${X-6}" y="${y}" width="12" height="${h}" fill="${u('bar')}"/>`}
+   for(let j=1;j<my;j++){const Y=y+h*j/my;r+=`<rect x="${x}" y="${Y-2}" width="${w}" height="10" fill="#000" opacity=".25"/><rect x="${x}" y="${Y-6}" width="${w}" height="12" fill="${col}"/><rect x="${x}" y="${Y-6}" width="${w}" height="12" fill="${u('barh')}"/>`}}
+  r+=`</g>`+shp+` fill="none" stroke="${shade(col,-.1)}" stroke-width="12"/>`+shp+` fill="none" stroke="#000" stroke-opacity=".18" stroke-width="12"/>`+shp+` fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2" transform="translate(-1 -1)"/>`+shp+` fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1.5"/>`;
+  return r};
+ const n=+st.panels,gk=st.glass,ax=s,ay=rt,aw=W-2*s,ah=H-rt-rb;
+ const frame=st.style==='classic'||st.style==='shaker'||st.style==='glazed'||st.style==='arch';
+ if(frame){rails.push([s,0,W-2*s,rt],[s,H-rb,W-2*s,rb]);joints+=`<path d="M${s} 0V${rt}M${W-s} 0V${rt}M${s} ${H-rb}V${H}M${W-s} ${H-rb}V${H}" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>`}
+ if(st.style==='classic'||st.style==='shaker'){
+  const cols=(n===4||n===6)?2:1,rows=n/cols,wts=rows===2?[1.25,1]:Array(rows).fill(1),tw=wts.reduce((a,b)=>a+b),avh=ah-gap*(rows-1),cw=(aw-gap*(cols-1))/cols;
+  let yy=ay;
+  wts.forEach((wt,ri)=>{const rh=avh*wt/tw;
+   if(ri<rows-1){rails.push([s,yy+rh,W-2*s,gap]);joints+=`<path d="M${s} ${yy+rh}V${yy+rh+gap}M${W-s} ${yy+rh}V${yy+rh+gap}" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>`}
+   if(cols===2)joints+=`<path d="M${ax+cw} ${yy}H${ax+cw+gap}M${ax+cw} ${yy+rh}H${ax+cw+gap}" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/>`;
+   for(let c=0;c<cols;c++){const xx=ax+c*(cw+gap);
+    if(ri===0&&gk!=='none')o+=glass(xx,yy,cw,rh,gk,cols===1?3:2,rows===1?5:3);else o+=st.style==='classic'?raised(xx,yy,cw,rh):flat(xx,yy,cw,rh)}
+   yy+=rh+gap});
+ }else if(st.style==='glazed'){
+  const gh=ah*.62;rails.push([s,ay+gh,W-2*s,gap]);o+=glass(ax,ay,aw,gh,gk==='none'?'grid':gk,2,4)+raised(ax,ay+gh+gap,aw,ah-gh-gap);
+ }else if(st.style==='arch'){
+  const th=ah*.6,ar=aw*.32;rails.push([s,ay+th,W-2*s,gap]);
+  if(gk!=='none')o+=glass(ax,ay,aw,th,gk,3,4,ar);
+  else{const b=26;o+=`<path d="M${ax-10} ${ay+th+10}V${ay+ar}A${aw/2+10} ${ar+10} 0 0 1 ${ax+aw+10} ${ay+ar}V${ay+th+10}Z" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="2"/><path d="M${ax-6} ${ay+th+6}V${ay+ar}A${aw/2+6} ${ar+6} 0 0 1 ${ax+aw+6} ${ay+ar}V${ay+th+6}Z" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="2.5"/><path d="M${ax} ${ay+th}V${ay+ar}A${aw/2} ${ar} 0 0 1 ${ax+aw} ${ay+ar}V${ay+th}Z" fill="#000" fill-opacity=".08" stroke="#000" stroke-opacity=".4" stroke-width="2"/><path d="M${ax+b} ${ay+th-b}V${ay+ar+b*.6}A${aw/2-b} ${ar-b*.6} 0 0 1 ${ax+aw-b} ${ay+ar+b*.6}V${ay+th-b}Z" fill="${u('pf')}" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/><path d="M${ax+b} ${ay+th-b}H${ax+aw-b}" stroke="#000" stroke-opacity=".3" stroke-width="6"/>`}
+  o+=raised(ax,ay+th+gap,aw,ah-th-gap);
+ }else if(st.style==='modern'){
+  const k=n+1;for(let i=1;i<k;i++){const Y=H*i/k;o+=`<rect x="0" y="${Y-4}" width="${W}" height="6" fill="#000" fill-opacity=".5"/><rect x="0" y="${Y-4}" width="${W}" height="2" fill="#000" fill-opacity=".3"/><rect x="0" y="${Y+2}" width="${W}" height="1.5" fill="#fff" fill-opacity=".3"/>`}
+  o+=`<rect x="0" y="0" width="3" height="${H}" fill="${shade(col,-.3)}"/><rect x="${W-3}" y="0" width="3" height="${H}" fill="${shade(col,-.3)}"/>`;
+  if(gk!=='none'){const gx=st.hinge==='L'?W*.16:W*.72;o+=glass(gx,H*.07,W*.12,H*.86,gk,1,8)}
+ }else{ /* рустик */
+  const b=Math.max(4,n+1),bw=W/b;
+  for(let i=0;i<b;i++)o+=`<rect x="${bw*i}" y="0" width="${bw}" height="${H}" fill="${i%2?'#000':'#fff'}" fill-opacity="${.03+(i*37%5)*.012}"/><rect x="${bw*i+2}" y="0" width="${bw-4}" height="${H}" fill="${u('bv')}"/>`;
+  for(let i=1;i<b;i++){const X=bw*i;o+=`<rect x="${X-3}" y="0" width="6" height="${H}" fill="#140b05" fill-opacity=".75"/><rect x="${X+3}" y="0" width="2" height="${H}" fill="#fff" fill-opacity=".18"/>`}
+  if(gk!=='none')o+=glass(W*.3,H*.1,W*.4,H*.16,gk,2,1);
+  const hx=st.hinge==='L'?0:W,dir=st.hinge==='L'?1:-1;
+  [H*.14,H*.84].forEach(Y=>{const L2=W*.64;o+=`<g filter="${u('ds')}"><path d="M${hx} ${Y-16}L${hx+dir*L2} ${Y-7}Q${hx+dir*(L2+18)} ${Y} ${hx+dir*L2} ${Y+7}L${hx} ${Y+16}Z" fill="#1c1b1a"/><path d="M${hx} ${Y-16}L${hx+dir*L2} ${Y-7}Q${hx+dir*(L2+18)} ${Y} ${hx+dir*L2} ${Y+7}L${hx} ${Y+16}Z" fill="#fff" filter="${u('hm')}" opacity=".18"/><path d="M${hx} ${Y-15}L${hx+dir*L2} ${Y-6}" stroke="#8a8a8a" stroke-width="1.5" opacity=".7"/>`;
+   for(let k=1;k<5;k++){const cx=hx+dir*L2*k/5;o+=`<circle cx="${cx}" cy="${Y}" r="5" fill="${u('bolt')}"/>`}o+=`</g>`});
+ }
+ /* фурнитура */
+ const hy=H-500,side=st.hinge==='L'?1:-1,hx=st.hinge==='L'?W-s*.55:s*.55;
+ let hw='';
+ const screw=(x,y,r=3)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${u('mr')}" stroke="#000" stroke-opacity=".4" stroke-width=".6"/><path d="M${x-r*.7} ${y}H${x+r*.7}" stroke="#000" stroke-opacity=".5" stroke-width=".8"/>`;
+ if(st.style!=='rustic')[H*.12,H*.83].forEach(Y=>{const X=st.hinge==='L'?-4:W-6;hw+=`<g filter="${u('ds')}"><rect x="${X}" y="${Y}" width="10" height="62" rx="4" fill="${u('mt')}"/><path d="M${X} ${Y+20}h10M${X} ${Y+41}h10" stroke="#000" stroke-opacity=".35"/><ellipse cx="${X+5}" cy="${Y-3}" rx="4" ry="4" fill="${u('mr')}"/><ellipse cx="${X+5}" cy="${Y+65}" rx="4" ry="4" fill="${u('mr')}"/></g>`});
+ hw+=`<g filter="${u('ds')}">`;
+ if(st.handle==='lever'){
+  hw+=`<circle cx="${hx}" cy="${hy-28}" r="27" fill="${u('mr')}" stroke="#000" stroke-opacity=".3"/><circle cx="${hx}" cy="${hy-28}" r="20" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>`+
+  `<path d="M${hx} ${hy-38} L${hx-side*92} ${hy-36} Q${hx-side*104} ${hy-35} ${hx-side*104} ${hy-25} L${hx-side*104} ${hy-22} Q${hx-side*100} ${hy-17} ${hx-side*92} ${hy-19} L${hx} ${hy-17}Z" fill="${u('mh')}" stroke="#000" stroke-opacity=".4"/>`+
+  `<path d="M${hx} ${hy-35} L${hx-side*90} ${hy-33}" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`+
+  `<circle cx="${hx}" cy="${hy-28}" r="12" fill="${u('mr')}" stroke="#000" stroke-opacity=".35"/>`+
+  `<circle cx="${hx}" cy="${hy+40}" r="16" fill="${u('mr')}" stroke="#000" stroke-opacity=".3"/><circle cx="${hx}" cy="${hy+36}" r="4" fill="#120a04"/><path d="M${hx-2.5} ${hy+37}h5l2 11h-9z" fill="#120a04"/>`}
+ else if(st.handle==='knob'){hw+=`<circle cx="${hx}" cy="${hy}" r="30" fill="${u('mr')}" stroke="#000" stroke-opacity=".3"/><circle cx="${hx}" cy="${hy}" r="23" fill="${u('mk')}" stroke="#000" stroke-opacity=".3"/><ellipse cx="${hx-8}" cy="${hy-9}" rx="8" ry="5" fill="#fff" opacity=".55" transform="rotate(-35 ${hx-8} ${hy-9})"/>`+screw(hx,hy-22,2.2)+screw(hx,hy+22,2.2)}
+ else{const x=hx-6;hw+=`<rect x="${x-3}" y="${hy-180}" width="18" height="16" rx="3" fill="${u('mr')}"/><rect x="${x-3}" y="${hy+164}" width="18" height="16" rx="3" fill="${u('mr')}"/><rect x="${x}" y="${hy-190}" width="12" height="380" rx="6" fill="${u('mt')}" stroke="#000" stroke-opacity=".3"/><rect x="${x+3}" y="${hy-186}" width="2" height="372" rx="1" fill="#fff" opacity=".5"/>`}
+ hw+=`</g>`;
+ const br=(st.b||100)/100,lt=br<1?`<rect x="${VX}" y="${VY}" width="${VW}" height="${H+C}" fill="#000" opacity="${(1-br).toFixed(2)}"/>`:br>1?`<rect x="${VX}" y="${VY}" width="${VW}" height="${H+C}" fill="#fff" opacity="${((br-1)*.7).toFixed(2)}"/>`:'';
+ const cc=shade(col,-.06),fq=wp.f,fh=[fq[1],fq[0]];
+ const gm=(k,b2)=>`0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${k} 0 0 0 ${b2}`, gl=(k,b2)=>`0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 ${k} 0 0 ${b2}`;
+ const sz=px?` width="${px[0]}" height="${px[1]}" preserveAspectRatio="none"`:'';
+ let knots='';
+ if(wp.knots&&!painted){[[.3,.36,.03],[.7,.72,.025],[.22,.86,.02],[.78,.2,.018]].forEach(([kx,ky,kr])=>{const X=W*kx,Y=H*ky,R=W*kr;knots+=`<ellipse cx="${X}" cy="${Y}" rx="${R*2.4}" ry="${R*6}" fill="none" stroke="#3a1f0c" stroke-opacity=".18" stroke-width="2"/><ellipse cx="${X}" cy="${Y}" rx="${R*1.5}" ry="${R*3.4}" fill="none" stroke="#3a1f0c" stroke-opacity=".22" stroke-width="2"/><ellipse cx="${X}" cy="${Y}" rx="${R}" ry="${R*1.4}" fill="${u('kn')}"/>`})}
+ const railClip=`<clipPath id="rc${uid}">${rails.map(r=>`<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}"/>`).join('')}<rect x="${-C}" y="${-C}" width="${W+2*C}" height="${C}"/></clipPath>`;
+ return `<svg viewBox="${VX} ${VY} ${VW} ${VH}"${sz} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<filter id="gv${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="fractalNoise" baseFrequency="${fq[0]} ${fq[1]}" numOctaves="4" seed="${seed}"/><feColorMatrix values="${gm(wp.k,wp.b)}"/></filter>
+<filter id="gh${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="fractalNoise" baseFrequency="${fh[0]} ${fh[1]}" numOctaves="4" seed="${seed+1}"/><feColorMatrix values="${gm(wp.k,wp.b)}"/></filter>
+<filter id="lv${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="fractalNoise" baseFrequency="${fq[0]*.5} ${fq[1]*.7}" numOctaves="3" seed="${seed+2}"/><feColorMatrix values="${gl(wp.k,wp.b)}"/></filter>
+<filter id="lh${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="fractalNoise" baseFrequency="${fh[0]*.7} ${fh[1]*.5}" numOctaves="3" seed="${seed+3}"/><feColorMatrix values="${gl(wp.k,wp.b)}"/></filter>
+<filter id="bl${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.0016" numOctaves="2" seed="${seed+4}"/><feColorMatrix values="${gm(1.6,-.62)}"/></filter>
+<filter id="ry${uid}" filterUnits="userSpaceOnUse" x="${VX}" y="${VY}" width="${VW}" height="${VH}"><feTurbulence type="turbulence" baseFrequency="0.02 0.25" numOctaves="1" seed="${seed+5}"/><feColorMatrix values="${gl(-6,1.0)}"/></filter>
+<filter id="fz${uid}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="9"/><feColorMatrix values="${gl(3,-1.4)}"/></filter>
+<filter id="hm${uid}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.25" numOctaves="2" seed="4"/><feColorMatrix values="${gl(3,-1.6)}"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<filter id="ds${uid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="3.5"/><feOffset dx="4" dy="6"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sb${uid}" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="7"/></filter>
+<linearGradient id="gc${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9d0d6"/><stop offset=".5" stop-color="#6e8c96"/><stop offset="1" stop-color="#3d555c"/></linearGradient>
+<linearGradient id="gf${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7f7"/><stop offset="1" stop-color="#c3cfd2"/></linearGradient>
+<linearGradient id="gs${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".08" stop-color="#000" stop-opacity="0"/><stop offset=".95" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+<linearGradient id="bar${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="barh${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="bt${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
+<linearGradient id="pf${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".06"/></linearGradient>
+<linearGradient id="st${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="sl${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="bv${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+<linearGradient id="lg${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
+<linearGradient id="sh${uid}" x1="0" y1="0" x2="1" y2=".35"><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".38" stop-color="#fff" stop-opacity="${painted?.12:.07}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="ao${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+<linearGradient id="it${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="cL${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".08" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset=".55" stop-color="#000" stop-opacity=".16"/><stop offset=".62" stop-color="#fff" stop-opacity=".16"/><stop offset=".9" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+<linearGradient id="cR${uid}" href="#cL${uid}" x1="1" x2="0"/>
+<linearGradient id="cT${uid}" href="#cL${uid}" x1="0" y1="0" x2="0" y2="1"/>
+<linearGradient id="mt${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${m[0]}"/><stop offset=".35" stop-color="${m[1]}"/><stop offset=".55" stop-color="${m[2]}"/><stop offset="1" stop-color="${m[0]}"/></linearGradient>
+<linearGradient id="mh${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${m[1]}"/><stop offset=".5" stop-color="${m[2]}"/><stop offset="1" stop-color="${m[0]}"/></linearGradient>
+<radialGradient id="mr${uid}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${m[1]}"/><stop offset=".55" stop-color="${m[2]}"/><stop offset="1" stop-color="${m[0]}"/></radialGradient>
+<radialGradient id="mk${uid}" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".18" stop-color="${m[1]}"/><stop offset=".7" stop-color="${m[2]}"/><stop offset="1" stop-color="${m[0]}"/></radialGradient>
+<radialGradient id="bolt${uid}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9a9a9a"/><stop offset="1" stop-color="#141414"/></radialGradient>
+<radialGradient id="kn${uid}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2a1406" stop-opacity=".85"/><stop offset=".6" stop-color="#5a3010" stop-opacity=".6"/><stop offset="1" stop-color="#5a3010" stop-opacity="0"/></radialGradient>
+${railClip}
+<clipPath id="cl${uid}"><path d="M${-C} ${H}V${-C}H${W+C}V${H}Z"/></clipPath>
+</defs>
+<ellipse cx="${W/2}" cy="${H+4}" rx="${W/2+C+10}" ry="8" fill="#000" opacity=".45" filter="${u('sb')}"/>
+<g clip-path="${u('cl')}">
+<rect x="${-C}" y="${-C}" width="${W+2*C}" height="${H+C}" fill="${col}"/>
+<path d="M${-C} ${H}V${-C}H${W+C}V${H}H${W}V0H0V${H}Z" fill="${cc}"/>
+${grain(-C,-C,W+2*C,H+C,0)}
+${!painted&&wp.rays?`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" filter="${u('ry')}" opacity=".14"/>`:''}
+<g clip-path="${u('rc')}"><rect x="${-C}" y="${-C}" width="${W+2*C}" height="${H+C}" fill="${col}"/><rect x="${-C}" y="${-C}" width="${W+2*C}" height="${C}" fill="${cc}"/>${grain(-C,-C,W+2*C,H+C,1)}</g>
+<rect x="${-C}" y="${-C}" width="${W+2*C}" height="${H+C}" fill="#000" filter="${u('bl')}" opacity="${painted?.08:.22}"/>
+${knots}
+${joints}
+${o}
+<rect x="0" y="0" width="${W}" height="${H}" fill="${u('lg')}"/>
+<rect x="0" y="0" width="${W}" height="${H}" fill="${u('sh')}"/>
+<rect x="0" y="0" width="${W}" height="${H}" fill="${u('ao')}"/>
+<rect x="0" y="0" width="${W}" height="16" fill="${u('it')}"/>
+<rect x="0" y="0" width="2.5" height="${H}" fill="#120a04" opacity=".7"/><rect x="${W-2.5}" y="0" width="2.5" height="${H}" fill="#120a04" opacity=".7"/>
+<rect x="${-C}" y="0" width="${C}" height="${H}" fill="${u('cL')}"/>
+<rect x="${W}" y="0" width="${C}" height="${H}" fill="${u('cR')}"/>
+<rect x="${-C}" y="${-C}" width="${W+2*C}" height="${C}" fill="${u('cT')}"/>
+<path d="M${-C} ${-C}L0 0M${W+C} ${-C}L${W} 0" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
+<path d="M${-C} ${-C}L0 0M${W+C} ${-C}L${W} 0" stroke="#fff" stroke-opacity=".18" stroke-width="1" transform="translate(1 0)"/>
+<path d="M${-C+.5} ${H}V${-C+.5}H${W+C-.5}V${H}" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="1"/>
+${hw}${lt}
+</g>
+</svg>`}
+
+/* ===== панель управления ===== */
+function chips(){
+ const t=L();
+ const show=g=>!(g==='paint'&&S.finish!=='paint')&&!(g==='panels'&&(S.style==='glazed'||S.style==='arch'));
+ $('groups').innerHTML=Object.keys(OPTS).filter(show).map(g=>`<div class="grp"><b>${t.g[g]}</b><div class="chips">${OPTS[g].map(v=>{
+  const sw=g==='wood'?WOOD[v]:g==='paint'?PAINT[v]:g==='metal'?METAL[v][1]:null;
+  const lab=g==='panels'?v:t.o[v];
+  return `<button class="chip" data-g="${g}" data-v="${v}" aria-pressed="${S[g]===v}">${sw?`<s style="background:${sw}"></s>`:''}${lab}</button>`}).join('')}</div></div>`).join('');
+ $('pre').innerHTML=t.pre.map((p,i)=>`<button class="chip" data-p="${i}" aria-pressed="false">${p}</button>`).join('');
+}
+function sizes(){$('w').innerHTML=WS.map(v=>`<option value="${v}"${v==S.w?' selected':''}>${v} ${L().mm}</option>`).join('');$('h').innerHTML=HS.map(v=>`<option value="${v}"${v==S.h?' selected':''}>${v} ${L().mm}</option>`).join('')}
+
+function place(){const d=$('dw');d.style.left=S.x+'%';d.style.top=S.y+'%';d.style.height=S.s+'%';d.style.transform=`translate(-50%,-100%) perspective(1200px) rotateY(${S.r}deg)`;$('sS').value=S.s;$('sR').value=S.r;$('sB').value=S.b}
+function summary(){const t=L(),o=t.o;const rows=[[t.g.style,o[S.style]],[t.g.wood,o[S.wood]],[t.g.finish,o[S.finish]+(S.finish==='paint'?' · '+o[S.paint]:'')]];
+ if(!(S.style==='glazed'||S.style==='arch'))rows.push([t.g.panels,S.panels]);
+ rows.push([t.g.glass,o[S.glass]],[t.g.handle,o[S.handle]+' · '+o[S.metal]],[t.g.hinge,o[S.hinge]],[t.mm,S.w+' × '+S.h]);return rows}
+function draw(){$('dw').innerHTML=door(S,'a');$('mini').innerHTML=door({...S,b:100},'b');
+ $('cfgl').innerHTML=summary().map(r=>`<li><span>${r[0]}:</span> ${r[1]}</li>`).join('');
+ document.querySelectorAll('#groups .chip').forEach(c=>c.setAttribute('aria-pressed',S[c.dataset.g]===c.dataset.v));save()}
+
+function i18n(){const t=L();document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(e=>{const k=e.dataset.i;if(t[k])e.textContent=t[k]});
+ $('aiT').placeholder=t.aiPh;$('l-ru').setAttribute('aria-pressed',lang==='ru');$('l-hy').setAttribute('aria-pressed',lang==='hy');
+ $('wl').innerHTML=Object.keys(WOOD).map(k=>`<div><s style="background:repeating-linear-gradient(92deg,${WOOD[k]} 0 7px,${shade(WOOD[k],-.12)} 7px 9px,${WOOD[k]} 9px 15px,${shade(WOOD[k],.08)} 15px 18px)"></s><div><h3>${t.o[k]}</h3><p>${t.wd[k]}</p></div></div>`).join('');
+ $('tag').textContent=t[bgMode==='cam'?'tagCam':bgMode==='photo'?'tagPh':'tagEx'];$('cam').textContent=stream?t.camOff:t.cam;
+ chips();sizes();draw()}
+
+/* ===== фон: пример / фото / камера ===== */
+let bgMode='ex',stream=null;
+const stage=$('stage');
+function setBg(el,mode){stage.querySelectorAll('img,video').forEach(e=>e.remove());$('room').style.display=el?'none':'';if(el)stage.insertBefore(el,$('dw'));bgMode=mode;$('tag').textContent=L()[mode==='cam'?'tagCam':mode==='photo'?'tagPh':'tagEx']}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('snap').hidden=true;$('cam').textContent=L().cam}
+function hint(msg){const h=$('hint');h.textContent=msg;h.style.display='block';clearTimeout(hint.t);hint.t=setTimeout(()=>h.style.display='none',7000)}
+$('cam').addEventListener('click',async()=>{
+ if(stream){stopCam();setBg(null,'ex');return}
+ try{if(!navigator.mediaDevices?.getUserMedia)throw 0;
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.srcObject=stream;setBg(v,'cam');
+  $('snap').hidden=false;$('cam').textContent=L().camOff}
+ catch(e){stopCam();hint(L().camFail);$('pic').click()}});
+$('snap').addEventListener('click',()=>{const v=stage.querySelector('video');if(!v)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ c.toBlob(b=>{stopCam();const i=new Image();i.src=URL.createObjectURL(b);i.alt='';setBg(i,'photo')},'image/jpeg',.9)});
+$('pic').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;stopCam();const i=new Image();i.src=URL.createObjectURL(f);i.alt='';setBg(i,'photo');e.target.value=''});
+
+/* ===== перетаскивание и щипок ===== */
+const pts=new Map();let st0=null;
+const dw=$('dw');
+dw.addEventListener('pointerdown',e=>{dw.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});dw.classList.add('drag');
+ const a=[...pts.values()];st0={x:S.x,y:S.y,s:S.s,px:e.clientX,py:e.clientY,d:a.length===2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0}});
+dw.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const r=stage.getBoundingClientRect(),a=[...pts.values()];
+ if(a.length===2&&st0.d){const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);S.s=Math.max(20,Math.min(120,st0.s*d/st0.d))}
+ else if(a.length===1){S.x=Math.max(0,Math.min(100,st0.x+(e.clientX-st0.px)/r.width*100));S.y=Math.max(10,Math.min(110,st0.y+(e.clientY-st0.py)/r.height*100))}
+ place()});
+const up=e=>{pts.delete(e.pointerId);if(!pts.size){dw.classList.remove('drag');save()}else{const a=[...pts.values()][0];st0={x:S.x,y:S.y,s:S.s,px:a.x,py:a.y,d:0}}};
+dw.addEventListener('pointerup',up);dw.addEventListener('pointercancel',up);
+dw.addEventListener('wheel',e=>{e.preventDefault();S.s=Math.max(20,Math.min(120,S.s-e.deltaY*.03));place();save()},{passive:false});
+$('sS').addEventListener('input',e=>{S.s=+e.target.value;place();save()});
+$('sR').addEventListener('input',e=>{S.r=+e.target.value;place();save()});
+$('sB').addEventListener('input',e=>{S.b=+e.target.value;$('dw').innerHTML=door(S,'a');save()});
+$('reset').addEventListener('click',()=>{Object.assign(S,{x:DEF.x,y:DEF.y,s:DEF.s,r:0,b:100});place();draw()});
+
+/* ===== выбор параметров ===== */
+$('ctl').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;
+ if(c.dataset.p!=null){Object.assign(S,PRE[+c.dataset.p]);chips();draw();return}
+ const g=c.dataset.g,prev=S[g];S[g]=c.dataset.v;
+ if((g==='finish'&&(prev==='paint')!==(S.finish==='paint'))||(g==='style'))chips();
+ draw()});
+$('w').addEventListener('change',e=>{S.w=+e.target.value;draw()});
+$('h').addEventListener('change',e=>{S.h=+e.target.value;draw()});
+$('l-ru').addEventListener('click',()=>{lang='ru';try{localStorage.setItem('dveri.lang',lang)}catch(e){}i18n()});
+$('l-hy').addEventListener('click',()=>{lang='hy';try{localStorage.setItem('dveri.lang',lang)}catch(e){}i18n()});
+
+/* ===== заявка ===== */
+$('f').addEventListener('submit',e=>{e.preventDefault();const t=L(),n=$('fn').value.trim(),p=$('fp').value.trim();
+ if(!n||!p){$('err').textContent=t.errReq;return}$('err').textContent='';
+ const lines=[t.ordH,'',...summary().map(r=>r[0]+': '+r[1]),'',t.fN+': '+n,t.fP+': '+p];
+ if($('fc').value.trim())lines.push(t.fC+': '+$('fc').value.trim());
+ if($('fm').checked)lines.push(t.fM);
+ if($('fk').value.trim())lines.push(t.fK+': '+$('fk').value.trim());
+ const txt=lines.join('\n');$('txt').value=txt;$('out').hidden=false;
+ const q=encodeURIComponent(txt);
+ $('wa').href=WA_NUMBER?`https://wa.me/${WA_NUMBER}?text=${q}`:`https://wa.me/?text=${q}`;
+ $('tg').href=`https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${q}`;
+ $('out').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('txt').value);$('copy').textContent=L().copied}catch(e){$('txt').select()}});
+
+/* ===== нейросеть: дизайн из слов ===== */
+let sample=null,api=false;
+(async()=>{if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('/api/health',{cache:'no-store'});const j=await r.json();
+ if(j&&j.ai){api=true;$('aiBox').hidden=false;$('rReal').hidden=false;$('rAi').hidden=true;$('rNoteP').hidden=true}}catch(e){}})();
+(async()=>{try{const c=await window.claude?.use?.('sample');if(!c)return;sample=c;$('aiBox').hidden=false;
+ try{const l=await c.limits();if(l&&l.images&&!api)$('rAi').hidden=false}catch(e){}}catch(e){}})();
+const aiFail=(e,el)=>{if(e&&e.code==='not_granted'){$('aiBox').hidden=true;$('rAi').hidden=true;return}el.textContent=e&&e.code==='rate_limited'?L().aiBusy:L().aiErr};
+$('aiGo').addEventListener('click',async()=>{const txt=$('aiT').value.trim();if(!txt||!(sample||api))return;const msg=$('aiMsg'),btn=$('aiGo');msg.textContent=L().aiWait;btn.disabled=true;
+ const lists={...OPTS,w:WS,h:HS};
+ const q=`You configure a custom solid-wood door for a carpentry workshop's website. The customer described the door they want (any language):\n<<<${txt}>>>\nCurrent configuration: ${JSON.stringify(Object.fromEntries(Object.keys(lists).map(k=>[k,S[k]])))}\nAllowed values per key: ${JSON.stringify(lists)}\nMeanings: style classic=raised panels, shaker=flat recessed panels, modern=flush slab with grooves, glazed=glass top + panel bottom, arch=arched top panel, rustic=vertical planks with strap hinges. finish oil=natural, light=light stain, dark=dark stain, paint=enamel (then choose paint colour). panels=number of panels. hinge L/R=hinge side. w/h=leaf size in mm.\nReturn ONLY a JSON object with the keys you change (values exactly from the allowed lists; numbers for w/h, strings otherwise) plus "note": one short friendly sentence in ${lang==='hy'?'Armenian':'Russian'} telling the customer what you chose and anything that could not be matched.`;
+ try{const v=api?await (async()=>{const r=await fetch('/api/design',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:txt,lists,current:Object.fromEntries(Object.keys(lists).map(k=>[k,S[k]])),lang})});if(r.status===429)throw{code:'rate_limited'};if(!r.ok)throw{code:'err'};return r.json()})():await sample.json(q,{modelTier:'quick'});
+  if(v&&typeof v==='object'){for(const k of Object.keys(OPTS))if(v[k]!=null&&OPTS[k].includes(String(v[k])))S[k]=String(v[k]);
+   if(WS.includes(+v.w))S.w=+v.w;if(HS.includes(+v.h))S.h=+v.h;chips();sizes();draw();msg.textContent=typeof v.note==='string'?v.note:''}else msg.textContent=L().aiErr}
+ catch(e){aiFail(e,msg)}btn.disabled=false});
+
+/* ===== кадр и описание для фотореалистичного рендера ===== */
+const EN={classic:'classic door with raised panels and profiled mouldings',shaker:'Shaker-style door with flat recessed panels',modern:'modern flush slab door with horizontal milled grooves',glazed:'glazed door with divided-lite glass in the upper part and a raised panel below',arch:'door with an arched upper section above a raised lower panel',rustic:'rustic door of vertical planks with black forged strap hinges',oak:'oak',ash:'ash',walnut:'walnut',pine:'pine',beech:'beech',cherry:'cherry',larch:'larch',oil:'natural oil finish that shows the wood grain',light:'light stain finish',dark:'dark stain finish',paint:'smooth satin enamel paint',white:'white',ivory:'ivory',graphite:'graphite grey',sage:'sage green',blue:'deep blue',black:'black',wine:'burgundy',none:'no glass',frost:'frosted glass',clear:'clear glass',grid:'clear glass with wooden glazing bars',lever:'lever handle on a round rosette with a keyhole escutcheon',knob:'round knob',pull:'long vertical pull bar',brass:'polished brass',chrome:'chrome',bronze:'antique bronze',L:'left',R:'right'};
+function prompt(){const panels=S.style==='classic'||S.style==='shaker';
+ return `Photorealistic interior photograph. Turn the illustrated door in this image into a real solid ${EN[S.wood]} wood door: ${EN[S.style]}${panels?`, ${S.panels} panel${S.panels==='1'?'':'s'}`:''}, ${EN[S.finish]}${S.finish==='paint'?' in '+EN[S.paint]:''}, ${EN[S.glass]}, ${EN[S.handle]} in ${EN[S.metal]}, hinges on the ${EN[S.hinge]}, door leaf ${S.w} x ${S.h} mm, with a matching wooden door casing. Keep the room, walls, floor, furniture, camera angle, perspective and the door's position exactly as in the image. Realistic wood grain and joinery, soft natural shadows and reflections that match the room's lighting. No text, no people.`}
+function cover(ctx,src,sw,sh,W,H){const k=Math.max(W/sw,H/sh),w=sw*k,h=sh*k;ctx.drawImage(src,(W-w)/2,(H-h)/2,w,h)}
+function svgImg(str){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(new Blob([str],{type:'image/svg+xml'}))})}
+let shotBlob=null;
+async function compose(){const sr=stage.getBoundingClientRect(),dr=dw.getBoundingClientRect(),K=1600/sr.width,CW=1600,CH=Math.round(sr.height*K);
+ const c=document.createElement('canvas');c.width=CW;c.height=CH;const x=c.getContext('2d');
+ const bg=stage.querySelector('img,video');
+ if(bg&&bg.tagName==='IMG')cover(x,bg,bg.naturalWidth,bg.naturalHeight,CW,CH);
+ else if(bg)cover(x,bg,bg.videoWidth,bg.videoHeight,CW,CH);
+ else{const r=$('room').cloneNode(true);r.setAttribute('xmlns','http://www.w3.org/2000/svg');r.setAttribute('width',CW);r.setAttribute('height',CH);r.removeAttribute('style');x.drawImage(await svgImg(r.outerHTML),0,0,CW,CH)}
+ const w=Math.round(dr.width*K),h=Math.round(dr.height*K);
+ x.drawImage(await svgImg(door(S,'r',[w,h])),Math.round((dr.left-sr.left)*K),Math.round((dr.top-sr.top)*K),w,h);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.92))}
+$('rGo').addEventListener('click',async()=>{$('rMsg').textContent='';try{shotBlob=await compose();const i=new Image();i.alt=L().door;i.src=URL.createObjectURL(shotBlob);$('shot').replaceChildren(i);$('rprompt').value=prompt()}catch(e){$('rMsg').textContent=L().aiErr}});
+$('rAi').addEventListener('click',async()=>{if(!sample)return;const m=$('rMsg');if(!shotBlob){try{shotBlob=await compose();const i=new Image();i.alt=L().door;i.src=URL.createObjectURL(shotBlob);$('shot').replaceChildren(i)}catch(e){m.textContent=L().aiErr;return}}
+ m.textContent=L().rWait;$('rAi').disabled=true;const base=prompt();
+ try{const r=await sample('This photo shows a room with an illustrated door placed in it. For an image-generation prompt that will make the door photorealistic, write ONE English sentence describing the room only: light direction and colour temperature, wall colour and material, floor material, and the camera angle. Output only that sentence.',{images:[shotBlob],modelTier:'quick'});
+  $('rprompt').value=base+' Scene: '+String(r.text||'').trim();m.textContent=L().rDone}
+ catch(e){aiFail(e,m)}$('rAi').disabled=false});
+const ASP=[[1,1],[2,3],[3,2],[3,4],[4,3],[4,5],[5,4],[9,16],[16,9]];
+const blobUrl=b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});
+let sketchUrl='',renderUrl='',showing='r';
+function showShot(u){const i=new Image();i.alt=L().door;i.src=u;$('shot').replaceChildren(i)}
+$('rReal').addEventListener('click',async()=>{const m=$('rMsg'),b=$('rReal');b.disabled=true;$('rRes').hidden=true;
+ try{shotBlob=await compose();sketchUrl=URL.createObjectURL(shotBlob);showShot(sketchUrl);const pr=prompt();$('rprompt').value=pr;m.textContent=L().rRun;
+  const sr=stage.getBoundingClientRect(),ar=sr.width/sr.height,asp=ASP.reduce((a,c)=>Math.abs(c[0]/c[1]-ar)<Math.abs(a[0]/a[1]-ar)?c:a);
+  const r=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:await blobUrl(shotBlob),prompt:'Edit this photo. '+pr+' Change only the door and its casing; leave everything else unchanged.',aspect:asp.join(':')})});
+  if(r.status===429){m.textContent=L().rLimit;return}
+  const j=await r.json();if(!r.ok||!j.image||!/^data:image\/(png|jpeg|webp);base64,/.test(j.image))throw 0;
+  renderUrl=j.image;showing='r';showShot(renderUrl);$('rDl').href=renderUrl;$('rTog').textContent=L().rShowS;$('rRes').hidden=false;m.textContent=L().rOk}
+ catch(e){m.textContent=L().rFail}finally{b.disabled=false}});
+$('rTog').addEventListener('click',()=>{showing=showing==='r'?'s':'r';showShot(showing==='r'?renderUrl:sketchUrl);$('rTog').textContent=L()[showing==='r'?'rShowS':'rShowR']});
+$('rCopy').addEventListener('click',async()=>{const v=$('rprompt').value;if(!v)return;try{await navigator.clipboard.writeText(v);$('rMsg').textContent=L().copied}catch(e){$('rprompt').select()}});
+
+i18n();place();
+}
+</script>
+</body>
+</html>
