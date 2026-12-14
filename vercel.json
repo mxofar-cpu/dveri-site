@@ -1,6 +1,0 @@
-{
-  "functions": {
-    "api/render.js": { "maxDuration": 60 },
-    "api/design.js": { "maxDuration": 20 }
-  }
-}

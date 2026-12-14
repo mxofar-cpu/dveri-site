@@ -1,4 +1,4 @@
 .env
-.env.local
-.vercel
+.dev.vars
+.wrangler
 node_modules
