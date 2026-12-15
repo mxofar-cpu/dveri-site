@@ -244,7 +244,7 @@ export function buildDoor(cfg) {
   const W = (cfg.w || 800) / 1000, H = (cfg.h || 2000) / 1000, M = materials(cfg);
   const root = new THREE.Group(), pivot = new THREE.Group(), leaf = new THREE.Group();
   pivot.position.x = cfg.hinge === 'L' ? -W / 2 : W / 2; root.add(pivot);
-  leaf.position.x = cfg.hinge === 'L' ? 0 : -W; pivot.add(leaf);
+  leaf.position.x = cfg.hinge === 'L' ? 0 : -W; leaf.position.y = .008; pivot.add(leaf); // зазор под полотном, как у настоящей двери
   const s = W * .15, rt = W * .15, rb = W * .26, gap = W * .13, n = +cfg.panels;
   const frame = ['classic', 'shaker', 'glazed', 'arch'].includes(cfg.style);
   if (frame) {
@@ -337,12 +337,12 @@ if (IMG.floor) {
   const rep2 = t => { t.repeat.set(60 / 2.4, 20 / 2.4); return t; };
   floorMat = new THREE.MeshPhysicalMaterial({ map: rep2(tex(IMG.floor.d, true, 0)), normalMap: rep2(tex(IMG.floor.n, false, 0)), roughnessMap: rep2(tex(IMG.floor.r, false, 0)), roughness: .9, color: 0x5a4f48, clearcoat: .08, clearcoatRoughness: .4, envMapIntensity: .35 });
 } else floorMat = new THREE.MeshStandardMaterial({ map: parquet(), roughness: .32, metalness: 0, envMapIntensity: .9 });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.z = 7; floor.receiveShadow = true; scene.add(floor);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 17), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.z = -.09 + 8.5; floor.receiveShadow = true; scene.add(floor);
 scene.add(new THREE.HemisphereLight(0xdfe6ea, 0x2a2520, .18));
 const key = new THREE.DirectionalLight(0xfff1dc, 1.7); key.position.set(-2.5, 4.5, 4); key.castShadow = true;
 // неподвижный свет: тени не «плывут» при листании
 const GX = (EXH.length - 1) * SP / 2; key.position.set(GX - 2.5, 4.5, 4); key.target.position.set(GX, 1, 0);
-key.shadow.mapSize.set(4096, 1536); Object.assign(key.shadow.camera, { left: -GX - 1.6, right: GX + 1.6, top: 3.2, bottom: -1.4, near: 1, far: 14 }); key.shadow.bias = -.0003; key.shadow.normalBias = .015;
+key.shadow.mapSize.set(4096, 1536); Object.assign(key.shadow.camera, { left: -GX - 1.6, right: GX + 1.6, top: 3.2, bottom: -1.4, near: 1, far: 14 }); key.shadow.bias = -.0006; key.shadow.normalBias = .03;
 scene.add(key, key.target);
 
 const doors = [];
@@ -353,13 +353,19 @@ function buildWall() {
   EXH.forEach((e, i) => { const W = .8 + .012, H = 2.0 + .004, cx = i * SP; const h = new THREE.Path(); h.moveTo(cx - W / 2 - .01, 0); h.lineTo(cx - W / 2 - .01, H + .008); h.lineTo(cx + W / 2 + .01, H + .008); h.lineTo(cx + W / 2 + .01, 0); h.lineTo(cx - W / 2 - .01, 0); shape.holes.push(h); });
   const wall = new THREE.Mesh(new THREE.ShapeGeometry(shape), wallMat); wall.position.z = -.09; wall.receiveShadow = true; scene.add(wall);
   // плинтус
-  const sk = new THREE.Mesh(new THREE.BoxGeometry(total, .08, .015), new THREE.MeshStandardMaterial({ color: 0x2f383d, roughness: .7 })); sk.position.set(x0 + total / 2, .04, -.08); scene.add(sk);
+  // плинтус только между проёмами, чтобы полотно не проходило сквозь него
+  const skm = new THREE.MeshStandardMaterial({ color: 0x2f383d, roughness: .7 }), hw = .8 / 2 + .085;
+  const cuts = [x0, ...EXH.flatMap((e, i) => [i * SP - hw, i * SP + hw]), x0 + total];
+  for (let k = 0; k < cuts.length; k += 2) { const a = cuts[k], b = cuts[k + 1]; const sk = new THREE.Mesh(new THREE.BoxGeometry(b - a, .08, .015), skm); sk.position.set((a + b) / 2, .04, -.08); scene.add(sk); }
 }
 function addDoor(cfg, i) {
   const d = buildDoor({ ...DV.DEF, ...cfg, w: 800, h: 2000 }); d.position.set(i * SP, 0, 0); scene.add(d);
   // тёплая комната за дверью
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.3), new THREE.MeshBasicMaterial({ color: 0xffd39a })); glow.position.set(i * SP, 1.1, -1.18); scene.add(glow);
-  const room = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.1), new THREE.MeshStandardMaterial({ color: 0xa9855c, roughness: 1, side: THREE.BackSide })); room.position.set(i * SP, 1.15, -.66); scene.add(room);
+  // комната за дверью: стены без пола, пол отдельным листом паркета (ничего не совпадает по плоскости — нет мерцания)
+  const rg = new THREE.BoxGeometry(1.3, 2.3, 1.12); const room = new THREE.Mesh(rg, [0, 1, 2, 3, 4, 5].map(f => f === 3 ? null : new THREE.MeshStandardMaterial({ color: 0xa9855c, roughness: 1, side: THREE.BackSide })));
+  rg.groups = rg.groups.filter(g => g.materialIndex !== 3); room.position.set(i * SP, 1.15 + .001, -.66); scene.add(room);
+  const rf = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.12), floorMat); rf.rotation.x = -Math.PI / 2; rf.position.set(i * SP, 0, -.66); rf.receiveShadow = true; scene.add(rf);
   doors[i] = { group: d, pivot: d.userData.pivot, hw: d.userData.hw, open: 0, target: 0, want: 0, press: 0, pressT: 0, at: 0, hinge: cfg.hinge || 'L' };
 }
 buildWall(); EXH.forEach(addDoor);
@@ -425,12 +431,13 @@ function frame(now) {
       d.pivot.rotation.y = d.open * (d.hinge === 'L' ? 1 : -1) * .9;
     } else if (d.vel) { d.vel = 0; d.open = tgt; d.pivot.rotation.y = d.open * (d.hinge === 'L' ? 1 : -1) * .9; shadows = moving = true; }
   });
+  const bt = Math.min(1, Math.max(0, doors[cur].open)) * 4; bulb.position.x = cur * SP;
+  if (Math.abs(bt - bulb.intensity) > .01) { bulb.intensity += (bt - bulb.intensity) * (1 - Math.exp(-dt * 3)); moving = true; } else bulb.intensity = bt;
   if (!moving) return;
   dirty = Math.max(0, dirty - 1);
   const narrow = cam.aspect < .8, dist = (narrow ? 5.3 : 5.2) + (RM ? 0 : (1 - ease) * 1.6);
   cam.position.set(camX + smx * .25 + (narrow ? 0 : -.75), 1.3 - smy * .12, dist);
   cam.lookAt(camX + (narrow ? 0 : -.75) + smx * .08, narrow ? .82 : 1.0, 0);
-  const dc = doors[cur]; bulb.position.x = cur * SP; bulb.intensity = Math.min(1, Math.max(0, dc.open)) * 4;
   spot.position.x = camX; spot.target.position.set(camX, .9, 0);
   if (shadows || dirty) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, cam);
