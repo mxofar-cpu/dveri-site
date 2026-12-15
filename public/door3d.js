@@ -1,6 +1,12 @@
 // 3D-галерея дверей на первом экране (Three.js)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const DV = window.DV;
 const host = document.getElementById('d3');
@@ -59,7 +65,83 @@ function woodTexture(hex, wood, painted, seed) {
   for (let i = 0; i < d.length; i += 4) { const v = (r() - .5) * nz; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
   g.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  texCache.set(key, t); return t;
+  // рельеф волокон и блеск из той же картинки
+  const W = 512, Hh = 1024, src = g.getImageData(0, 0, W, Hh).data, hgt = new Float32Array(W * Hh);
+  for (let i = 0; i < W * Hh; i++) hgt[i] = (src[i * 4] * .3 + src[i * 4 + 1] * .59 + src[i * 4 + 2] * .11) / 255;
+  const nc = document.createElement('canvas'); nc.width = W; nc.height = Hh; const ng = nc.getContext('2d'), nd = ng.createImageData(W, Hh);
+  const rc = document.createElement('canvas'); rc.width = W; rc.height = Hh; const rg2 = rc.getContext('2d'), rd = rg2.createImageData(W, Hh);
+  const st = painted ? 1.2 : 5, rough0 = painted ? .38 : .5;
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, l = hgt[y * W + (x + W - 1) % W], rr = hgt[y * W + (x + 1) % W], u = hgt[((y + Hh - 1) % Hh) * W + x], dn = hgt[((y + 1) % Hh) * W + x];
+    let nx = (l - rr) * st, ny = (dn - u) * st, nz = 1; const len = Math.hypot(nx, ny, nz); nx /= len; ny /= len; nz /= len;
+    nd.data[i * 4] = (nx * .5 + .5) * 255; nd.data[i * 4 + 1] = (ny * .5 + .5) * 255; nd.data[i * 4 + 2] = (nz * .5 + .5) * 255; nd.data[i * 4 + 3] = 255;
+    const rv = Math.min(1, Math.max(0, rough0 + (.5 - hgt[i]) * (painted ? .1 : .5))) * 255;
+    rd.data[i * 4] = rd.data[i * 4 + 1] = rd.data[i * 4 + 2] = rv; rd.data[i * 4 + 3] = 255;
+  }
+  ng.putImageData(nd, 0, 0); rg2.putImageData(rd, 0, 0);
+  const n = new THREE.CanvasTexture(nc), ro = new THREE.CanvasTexture(rc);
+  for (const x of [n, ro]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; }
+  const out = { map: t, normalMap: n, roughnessMap: ro };
+  texCache.set(key, out); return out;
+}
+
+/* ---------- настоящие сканы дерева (Poly Haven, CC0) ---------- */
+// rot: волокна на скане идут горизонтально, поворачиваем; c: контраст рисунка после тонировки
+const SRC = { oak: { f: 'oak', rot: 0, c: 1.1 }, ash: { f: 'ash', rot: 1, c: 1.35 }, walnut: { f: 'walnut', rot: 1, c: 1.6 }, pine: { f: 'pine', rot: 1, c: 1 },
+  larch: { f: 'pine', rot: 1, c: 1 }, beech: { f: 'beech', rot: 1, c: 1.5 }, cherry: { f: 'cherry', rot: 1, c: 1.5 } };
+const IMG = {};
+const loadImg = u => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = no; i.src = u; });
+async function loadWoods() {
+  const fs = [...new Set(Object.values(SRC).map(x => x.f)), 'floor'];
+  await Promise.all(fs.map(async f => { const [d, n, r] = await Promise.all(['d', 'n', 'r'].map(k => loadImg(`tex/${f}_${k}.jpg`))); IMG[f] = { d, n, r }; }));
+}
+const tintCache = new Map();
+function tinted(f, hex, contrast) {
+  const key = f + hex + contrast; if (tintCache.has(key)) return tintCache.get(key);
+  const img = IMG[f].d, c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0); const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+  const mean = sum / (d.length / 4), tc = new THREE.Color(hex), gl = tc.r * .3 + tc.g * .59 + tc.b * .11;
+  tc.lerp(new THREE.Color(gl, gl, gl), .28); // натуральное дерево менее насыщенное, чем образец цвета
+  const T3 = [tc.r * 255, tc.g * 255, tc.b * 255];
+  for (let i = 0; i < d.length; i += 4) {
+    const L = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / mean, v = Math.max(.15, 1 + (L - 1) * contrast);
+    // лёгкий сдвиг тона в тёмных волокнах (они теплее и насыщеннее)
+    const warm = Math.max(0, 1 - v) * .25;
+    d[i] = T3[0] * v * (1 + warm * .2); d[i + 1] = T3[1] * v; d[i + 2] = T3[2] * v * (1 - warm * .5);
+  }
+  g.putImageData(im, 0, 0); tintCache.set(key, c); return c;
+}
+function tex(img, srgb, rot) {
+  const t = img instanceof HTMLCanvasElement ? new THREE.CanvasTexture(img) : new THREE.Texture(img);
+  t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = rot; return t;
+}
+function realMaterials(cfg, hex, painted) {
+  const s = SRC[cfg.wood] || SRC.oak, im = IMG[s.f], r0 = s.rot ? Math.PI / 2 : 0;
+  const mk = rot => {
+    const m = new THREE.MeshPhysicalMaterial({
+      map: tex(tinted(s.f, hex, painted ? .06 : s.c), true, rot), normalMap: tex(im.n, false, rot),
+      normalScale: new THREE.Vector2(painted ? .12 : 1, painted ? .12 : 1),
+      roughnessMap: painted ? null : tex(im.r, false, rot), roughness: painted ? .55 : .95,
+      clearcoat: painted ? .45 : .18, clearcoatRoughness: painted ? .28 : .42,
+      sheen: painted ? 0 : .3, sheenRoughness: .5, sheenColor: new THREE.Color(hex).multiplyScalar(.5),
+    });
+    m.userData.wood = true; return m;
+  };
+  return { v: mk(r0), h: mk(r0 + Math.PI / 2) };
+}
+// проекция UV по реальному размеру: 1 повтор скана ≈ 0,9 м, у каждой детали свой участок доски
+const uvR = rng(4242);
+function planarUV(o, S = 1.5) {
+  const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; if (!uv || !n) return;
+  const ox = uvR() * 5, oy = uvR() * 5;
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    let u, v; if (az >= ax && az >= ay) { u = x; v = y; } else if (ax >= ay) { u = z; v = y; } else { u = x; v = z; }
+    uv.setXY(i, u / S + ox, v / S + oy);
+  }
+  uv.needsUpdate = true;
 }
 
 /* ---------- материалы ---------- */
@@ -67,23 +149,25 @@ function materials(cfg) {
   const painted = cfg.finish === 'paint';
   const hex = painted ? DV.PAINT[cfg.paint] : DV.shade(DV.WOOD[cfg.wood], DV.FIN[cfg.finish]);
   const seed = Object.keys(DV.WOOD).indexOf(cfg.wood) * 13 + 5;
-  const tv = woodTexture(hex, cfg.wood, painted, seed);
-  const th = tv.clone(); th.center.set(.5, .5); th.rotation = Math.PI / 2; th.needsUpdate = true;
-  const base = { roughness: painted ? .42 : .58, clearcoat: painted ? .5 : .15, clearcoatRoughness: .45, sheen: painted ? 0 : .2 };
-  const M = (map) => new THREE.MeshPhysicalMaterial({ map, ...base });
   const metal = DV.METAL[cfg.metal];
-  return {
-    v: M(tv), h: M(th),
+  const common = {
     dark: new THREE.MeshStandardMaterial({ color: 0x120a05, roughness: .9 }),
-    metal: new THREE.MeshStandardMaterial({ color: new THREE.Color(metal[2]), metalness: 1, roughness: cfg.metal === 'black' ? .45 : .22 }),
+    metal: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(metal[2]), metalness: 1, roughness: cfg.metal === 'black' ? .5 : .2, clearcoat: cfg.metal === 'black' ? 0 : .3 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, metalness: .7, roughness: .55 }),
     glass: new THREE.MeshPhysicalMaterial({ color: cfg.glass === 'frost' ? 0xf2f6f7 : 0xdfeef0, transmission: 1, thickness: .01, roughness: cfg.glass === 'frost' ? .45 : .04, ior: 1.5, transparent: true }),
   };
+  if (IMG[(SRC[cfg.wood] || SRC.oak).f]) return { ...realMaterials(cfg, hex, painted), ...common };
+  const tv = woodTexture(hex, cfg.wood, painted, seed);
+  const rot = x => { const c = x.clone(); c.center.set(.5, .5); c.rotation = Math.PI / 2; c.needsUpdate = true; return c; };
+  const th = { map: rot(tv.map), normalMap: rot(tv.normalMap), roughnessMap: rot(tv.roughnessMap) };
+  const base = { roughness: 1, clearcoat: painted ? .35 : .12, clearcoatRoughness: painted ? .35 : .5, normalScale: new THREE.Vector2(.6, .6), sheen: painted ? 0 : .25, sheenRoughness: .6, sheenColor: new THREE.Color(hex).multiplyScalar(.6) };
+  const M = (m) => new THREE.MeshPhysicalMaterial({ ...m, ...base });
+  return { v: M(tv), h: M(th), ...common };
 }
 
 /* ---------- геометрия двери ---------- */
 const T = .044;
-function box(w, h, d, m, x, y, z, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; }
+function box(w, h, d, m, x, y, z, parent) { const r = Math.min(.0035, w / 2.2, h / 2.2, d / 2.2); const o = new THREE.Mesh(r > .0008 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; }
 function raisedPanel(w, h, m, x, y, parent, arch) {
   const b = Math.min(.04, w * .16, h * .16), s = new THREE.Shape(), iw = w - 2 * b, ih = h - 2 * b;
   if (arch) { const rr = iw / 2; s.moveTo(0, 0); s.lineTo(iw, 0); s.lineTo(iw, ih - rr); s.absarc(iw / 2, ih - rr, rr, 0, Math.PI, false); s.lineTo(0, 0); }
@@ -95,6 +179,14 @@ function raisedPanel(w, h, m, x, y, parent, arch) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + w / 2) / 1.2, (pos.getY(i) + h / 2) / 2.2);
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, -.002); o.castShadow = o.receiveShadow = true; parent.add(o);
   box(w, h, .016, m, x, y, -.006, parent);
+  molding(w, h, m, x, y, parent);
+}
+function molding(w, h, m, x, y, parent) {
+  const mw = .013, md = .012, z = T / 2 - .004;
+  const prof = (len, vert) => { const g = new RoundedBoxGeometry(vert ? mw : len, vert ? len : mw, md, 3, .0055); return g; };
+  [[w + mw * 2, false, x, y + h / 2 + mw / 2], [w + mw * 2, false, x, y - h / 2 - mw / 2], [h, true, x - w / 2 - mw / 2, y], [h, true, x + w / 2 + mw / 2, y]].forEach(([len, v, px, py]) => {
+    const o = new THREE.Mesh(prof(len, v), m); o.position.set(px, py, z - .006); o.castShadow = o.receiveShadow = true; parent.add(o);
+  });
 }
 function flatPanel(w, h, m, x, y, parent) { box(w, h, .014, m, x, y, -.008, parent); }
 function glassPanel(w, h, M, cfg, x, y, parent, mx, my, arch) {
@@ -184,6 +276,7 @@ export function buildDoor(cfg) {
     }
     if (cfg.glass !== 'none') glassPanel(W * .4, H * .14, M, cfg, W / 2, H * .82, leaf, 2, 1);
   }
+  root.traverse(o => { if (o.isMesh && o.material.userData.wood) planarUV(o); });
   root.userData.pivot = pivot; root.userData.W = W; root.userData.H = H;
   hardware(cfg, M, W, H, leaf);
   // наличник и коробка
@@ -200,21 +293,38 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }); }
 catch (e) { host.classList.add('fail'); throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
 host.appendChild(renderer.domElement);
+const LOW = innerWidth < 800 || navigator.hardwareConcurrency <= 4;
 const scene = new THREE.Scene(); const WALL = new THREE.Color('#39444a'); scene.background = WALL.clone().multiplyScalar(.72);
 scene.fog = new THREE.Fog(scene.background, 7, 16);
-const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5;
+new RGBELoader().load('tex/room.hdr', t => { scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); }, undefined, () => {});
 const cam = new THREE.PerspectiveCamera(34, 1, .1, 50);
+let composer = null, ao = null;
+if (!LOW) { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); ao = new GTAOPass(scene, cam, 2, 2); ao.updateGtaoMaterial({ radius: .25, distanceFallOff: 1, thickness: 1, scale: 1.1 }); ao.blendIntensity = .9; composer.addPass(ao); composer.addPass(new OutputPass()); }
 
 const SP = 1.75; // расстояние между дверями
-const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: .92 });
-const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a2520, roughness: .35, metalness: .1 });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), floorMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-scene.add(new THREE.HemisphereLight(0xdfe6ea, 0x2a2520, .35));
-const key = new THREE.DirectionalLight(0xfff1dc, 1.1); key.position.set(-2.5, 4.5, 4); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -1, near: 1, far: 14 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
+function plaster() { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = rng(77); g.fillStyle = '#7f7f7f'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 255},.04)`; g.beginPath(); g.ellipse(r() * 512, r() * 512, 4 + r() * 30, 3 + r() * 20, r() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 3); return t; }
+function parquet() { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'), r = rng(31);
+  for (let y = 0; y < 1024; y += 64) for (let x = -(y / 64 % 2) * 200; x < 1024; x += 400) { const v = 30 + r() * 18 | 0; g.fillStyle = `rgb(${v + 22},${v + 12},${v + 4})`; g.fillRect(x, y, 398, 62);
+    for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(0,0,0,${r() * .25})`; g.beginPath(); const yy = y + r() * 62; g.moveTo(x, yy); g.bezierCurveTo(x + 130, yy + r() * 6 - 3, x + 260, yy + r() * 6 - 3, x + 398, yy); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 6); t.anisotropy = 8; return t; }
+const pl = plaster();
+const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: .95, bumpMap: pl, bumpScale: 1.2 });
+await loadWoods().catch(() => {});
+let floorMat;
+if (IMG.floor) {
+  const rep2 = t => { t.repeat.set(60 / 2.4, 20 / 2.4); return t; };
+  floorMat = new THREE.MeshPhysicalMaterial({ map: rep2(tex(IMG.floor.d, true, 0)), normalMap: rep2(tex(IMG.floor.n, false, 0)), roughnessMap: rep2(tex(IMG.floor.r, false, 0)), roughness: .9, color: 0x5a4f48, clearcoat: .08, clearcoatRoughness: .4, envMapIntensity: .35 });
+} else floorMat = new THREE.MeshStandardMaterial({ map: parquet(), roughness: .32, metalness: 0, envMapIntensity: .9 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.z = 7; floor.receiveShadow = true; scene.add(floor);
+scene.add(new THREE.HemisphereLight(0xdfe6ea, 0x2a2520, .18));
+const key = new THREE.DirectionalLight(0xfff1dc, 1.7); key.position.set(-2.5, 4.5, 4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -1, near: 1, far: 14 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 7; key.shadow.blurSamples = 16;
 scene.add(key, key.target);
 
 const doors = [];
@@ -236,7 +346,7 @@ function addDoor(cfg, i) {
 }
 buildWall(); EXH.forEach(addDoor);
 const bulb = new THREE.PointLight(0xffc88a, 0, 5, 1.4); bulb.position.set(0, 1.3, -.8); scene.add(bulb);
-const spot = new THREE.SpotLight(0xfff0d8, 26, 9, .38, .7, 1.1); spot.position.set(0, 3.9, 1.6); scene.add(spot, spot.target);
+const spot = new THREE.SpotLight(0xfff0d8, 17, 9, .36, .75, 1.1); spot.position.set(0, 3.9, 1.6); scene.add(spot, spot.target);
 
 /* ---------- управление ---------- */
 let cur = 0, camX = 0, camXT = 0, mx = 0, my = 0, smx = 0, smy = 0, forced = false;
@@ -263,7 +373,7 @@ addEventListener('pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.
 DV.onLang.push(caption, obText);
 
 function resize() {
-  const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false);
+  const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h);
   cam.aspect = w / h; cam.fov = w / h < .8 ? 46 : 34; cam.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host); resize();
@@ -287,7 +397,7 @@ function frame(now) {
   const dc = doors[cur]; bulb.position.x = camX; bulb.intensity = Math.min(1, dc.open) * 4;
   spot.position.x = camX; spot.target.position.set(camX, .9, 0);
   key.position.x = camX - 2.5; key.target.position.set(camX, 1, 0);
-  renderer.render(scene, cam);
+  composer ? composer.render() : renderer.render(scene, cam);
 }
 host.classList.add('ready'); caption(); requestAnimationFrame(frame);
 setTimeout(() => go(0), RM ? 0 : 900);
