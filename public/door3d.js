@@ -2,10 +2,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const DV = window.DV;
@@ -154,7 +150,7 @@ function materials(cfg) {
     dark: new THREE.MeshStandardMaterial({ color: 0x120a05, roughness: .9 }),
     metal: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(metal[2]), metalness: 1, roughness: cfg.metal === 'black' ? .5 : .2, clearcoat: cfg.metal === 'black' ? 0 : .3 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, metalness: .7, roughness: .55 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: cfg.glass === 'frost' ? 0xf2f6f7 : 0xdfeef0, transmission: 1, thickness: .01, roughness: cfg.glass === 'frost' ? .45 : .04, ior: 1.5, transparent: true }),
+    glass: new THREE.MeshPhysicalMaterial({ color: cfg.glass === 'frost' ? 0xf4f2ec : 0xcfe0e2, transparent: true, opacity: cfg.glass === 'frost' ? .78 : .22, roughness: cfg.glass === 'frost' ? .5 : .03, metalness: 0, clearcoat: 1, clearcoatRoughness: cfg.glass === 'frost' ? .3 : .02, depthWrite: false }),
   };
   if (IMG[(SRC[cfg.wood] || SRC.oak).f]) return { ...realMaterials(cfg, hex, painted), ...common };
   const tv = woodTexture(hex, cfg.wood, painted, seed);
@@ -203,25 +199,46 @@ function glassPanel(w, h, M, cfg, x, y, parent, mx, my, arch) {
 }
 function hardware(cfg, M, W, H, leaf) {
   const side = cfg.hinge === 'L' ? 1 : -1, hx = cfg.hinge === 'L' ? W - .065 : .065, hy = 1.0;
-  const g = new THREE.Group();
+  const g = new THREE.Group(), levers = [];
+  const lathe = (pts, m) => { const o = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 40), m); o.rotation.x = Math.PI / 2; o.castShadow = true; return o; };
+  // розетка с фаской
+  const rose = (r) => { const o = lathe([[0, 0], [r, 0], [r, .004], [r * .82, .009], [r * .5, .01], [0, .01]], M.metal); o.position.set(hx, hy, 0); g.add(o); return o; };
   const cyl = (r1, r2, len, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 32), m); o.castShadow = true; return o; };
   if (cfg.handle === 'lever') {
-    const ros = cyl(.027, .027, .01, M.metal); ros.rotation.x = Math.PI / 2; ros.position.set(hx, hy, .005); g.add(ros);
-    const neck = cyl(.011, .011, .05, M.metal); neck.rotation.x = Math.PI / 2; neck.position.set(hx, hy, .03); g.add(neck);
-    const lev = new THREE.Mesh(new THREE.CapsuleGeometry(.009, .11, 6, 16), M.metal); lev.rotation.z = Math.PI / 2; lev.position.set(hx - side * .06, hy, .055); lev.castShadow = true; g.add(lev);
-    const esc = cyl(.018, .018, .008, M.metal); esc.rotation.x = Math.PI / 2; esc.position.set(hx, hy - .09, .004); g.add(esc);
-    box(.006, .016, .004, M.dark, hx, hy - .092, .009, g);
+    rose(.028);
+    const piv = new THREE.Group(); piv.position.set(hx, hy, 0); piv.name = 'lever'; g.add(piv);
+    // ручка: шейка выходит из розетки и плавно уходит в сторону, конец утолщён
+    const c = new THREE.CatmullRomCurve3([[0, 0, .008], [0, 0, .04], [-side * .012, 0, .058], [-side * .05, -.002, .062], [-side * .1, -.006, .06], [-side * .125, -.01, .056]].map(a => new THREE.Vector3(...a)));
+    const tube = new THREE.TubeGeometry(c, 64, 1, 20, false), pa = tube.attributes.position;
+    // переменная толщина: тоньше у шейки, толще к концу
+    const tmp = new THREE.Vector3(); for (let i = 0; i < pa.count; i++) {
+      const seg = Math.floor(i / 21) / 64, ctr = c.getPointAt(seg), rr = .0085 + .0035 * Math.sin(seg * Math.PI * .9);
+      tmp.fromBufferAttribute(pa, i).sub(ctr).multiplyScalar(rr).add(ctr); pa.setXYZ(i, tmp.x, tmp.y, tmp.z);
+    }
+    tube.computeVertexNormals();
+    const lev = new THREE.Mesh(tube, M.metal); lev.castShadow = true; piv.add(lev);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.0105, 24, 16), M.metal); cap.position.copy(c.getPointAt(1)); cap.scale.set(1.15, .95, .95); piv.add(cap);
+    // накладка под ключ
+    const esc = lathe([[0, 0], [.017, 0], [.017, .003], [.013, .007], [0, .007]], M.metal); esc.position.set(hx, hy - .09, 0); g.add(esc);
+    box(.005, .015, .004, M.dark, hx, hy - .092, .0065, g);
   } else if (cfg.handle === 'knob') {
-    const ros = cyl(.03, .03, .01, M.metal); ros.rotation.x = Math.PI / 2; ros.position.set(hx, hy, .005); g.add(ros);
-    const neck = cyl(.012, .016, .04, M.metal); neck.rotation.x = Math.PI / 2; neck.position.set(hx, hy, .028); g.add(neck);
-    const k = new THREE.Mesh(new THREE.SphereGeometry(.031, 32, 24), M.metal); k.scale.z = .8; k.position.set(hx, hy, .064); k.castShadow = true; g.add(k);
+    rose(.031);
+    const piv = new THREE.Group(); piv.position.set(hx, hy, 0); piv.name = 'lever'; piv.userData.knob = true; g.add(piv);
+    const k = lathe([[0, .008], [.011, .008], [.009, .03], [.016, .045], [.029, .058], [.031, .068], [.026, .08], [.014, .086], [0, .087]], M.metal); piv.add(k);
   } else {
     const bar = cyl(.011, .011, .62, M.metal); bar.position.set(hx, hy + .1, .06); g.add(bar);
-    for (const dy of [-.18, .38]) { const s = cyl(.008, .008, .06, M.metal); s.rotation.x = Math.PI / 2; s.position.set(hx, hy + dy, .03); g.add(s); }
+    for (const y of [hy + .41, hy - .21]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.0112, 20, 12), M.metal); e.position.set(hx, y, .06); g.add(e); }
+    for (const dy of [-.18, .38]) { const s = cyl(.008, .008, .06, M.metal); s.rotation.x = Math.PI / 2; s.position.set(hx, hy + dy, .03); g.add(s); rose(.016).position.y = hy + dy; }
   }
   g.position.z = T / 2; leaf.add(g);
   const back = g.clone(); back.scale.z = -1; back.position.z = -T / 2; leaf.add(back);
+  g.traverse(o => o.name === 'lever' && levers.push(o)); back.traverse(o => o.name === 'lever' && levers.push(o));
+  // язычок замка на торце: уходит внутрь, когда нажимают ручку
+  const ex = cfg.hinge === 'L' ? W : 0, plate = box(.003, .2, .024, M.metal, ex + side * .0015, hy - .045, 0, leaf);
+  const latch = box(.014, .02, .012, M.metal, ex + side * .006, hy, 0, leaf);
+  latch.userData.x0 = latch.position.x; latch.userData.side = side;
   if (cfg.style !== 'rustic') for (const y of [.25, H - .3]) { const hg = cyl(.009, .009, .11, M.metal); hg.position.set(cfg.hinge === 'L' ? -.002 : W + .002, y, T / 2); leaf.add(hg); }
+  return { levers, latch, side, pull: cfg.handle === 'pull' };
 }
 export function buildDoor(cfg) {
   const W = (cfg.w || 800) / 1000, H = (cfg.h || 2000) / 1000, M = materials(cfg);
@@ -278,7 +295,7 @@ export function buildDoor(cfg) {
   }
   root.traverse(o => { if (o.isMesh && o.material.userData.wood) planarUV(o); });
   root.userData.pivot = pivot; root.userData.W = W; root.userData.H = H;
-  hardware(cfg, M, W, H, leaf);
+  root.userData.hw = hardware(cfg, M, W, H, leaf);
   // наличник и коробка
   const cw = .075, cd = .022, cm = M.h.clone(), cmv = M.v.clone();
   box(cw, H + cw, cd, cmv, -W / 2 - cw / 2 - .004, (H + cw) / 2, T / 2 + .03, root);
@@ -292,18 +309,17 @@ export function buildDoor(cfg) {
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }); }
 catch (e) { host.classList.add('fail'); throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 800 ? 1.5 : 1.25));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
 host.appendChild(renderer.domElement);
 const LOW = innerWidth < 800 || navigator.hardwareConcurrency <= 4;
 const scene = new THREE.Scene(); const WALL = new THREE.Color('#39444a'); scene.background = WALL.clone().multiplyScalar(.72);
 scene.fog = new THREE.Fog(scene.background, 7, 16);
 const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5;
-new RGBELoader().load('tex/room.hdr', t => { scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); }, undefined, () => {});
+new RGBELoader().load('tex/room.hdr', t => { scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); dirty = 3; }, undefined, () => {});
 const cam = new THREE.PerspectiveCamera(34, 1, .1, 50);
-let composer = null, ao = null;
-if (!LOW) { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); ao = new GTAOPass(scene, cam, 2, 2); ao.updateGtaoMaterial({ radius: .25, distanceFallOff: 1, thickness: 1, scale: 1.1 }); ao.blendIntensity = .9; composer.addPass(ao); composer.addPass(new OutputPass()); }
+let dirty = 3; // сцена перерисовывается только когда что-то меняется
 
 const SP = 1.75; // расстояние между дверями
 function plaster() { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = rng(77); g.fillStyle = '#7f7f7f'; g.fillRect(0, 0, 512, 512);
@@ -324,7 +340,9 @@ if (IMG.floor) {
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.z = 7; floor.receiveShadow = true; scene.add(floor);
 scene.add(new THREE.HemisphereLight(0xdfe6ea, 0x2a2520, .18));
 const key = new THREE.DirectionalLight(0xfff1dc, 1.7); key.position.set(-2.5, 4.5, 4); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -1, near: 1, far: 14 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 7; key.shadow.blurSamples = 16;
+// неподвижный свет: тени не «плывут» при листании
+const GX = (EXH.length - 1) * SP / 2; key.position.set(GX - 2.5, 4.5, 4); key.target.position.set(GX, 1, 0);
+key.shadow.mapSize.set(4096, 1536); Object.assign(key.shadow.camera, { left: -GX - 1.6, right: GX + 1.6, top: 3.2, bottom: -1.4, near: 1, far: 14 }); key.shadow.bias = -.0003; key.shadow.normalBias = .015;
 scene.add(key, key.target);
 
 const doors = [];
@@ -342,11 +360,13 @@ function addDoor(cfg, i) {
   // тёплая комната за дверью
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.3), new THREE.MeshBasicMaterial({ color: 0xffd39a })); glow.position.set(i * SP, 1.1, -1.18); scene.add(glow);
   const room = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.1), new THREE.MeshStandardMaterial({ color: 0xa9855c, roughness: 1, side: THREE.BackSide })); room.position.set(i * SP, 1.15, -.66); scene.add(room);
-  doors[i] = { group: d, pivot: d.userData.pivot, open: 0, target: 0, hinge: cfg.hinge || 'L' };
+  doors[i] = { group: d, pivot: d.userData.pivot, hw: d.userData.hw, open: 0, target: 0, want: 0, press: 0, pressT: 0, at: 0, hinge: cfg.hinge || 'L' };
 }
 buildWall(); EXH.forEach(addDoor);
 const bulb = new THREE.PointLight(0xffc88a, 0, 5, 1.4); bulb.position.set(0, 1.3, -.8); scene.add(bulb);
 const spot = new THREE.SpotLight(0xfff0d8, 17, 9, .36, .75, 1.1); spot.position.set(0, 3.9, 1.6); scene.add(spot, spot.target);
+// открыть/закрыть: сначала нажимается ручка, потом идёт полотно
+function setOpen(d, v) { if (v === d.want) return; d.want = v; d.pressT = performance.now(); d.at = d.pressT + (d.hw.pull ? 0 : 260); dirty = 3; }
 
 /* ---------- управление ---------- */
 let cur = 0, camX = 0, camXT = 0, mx = 0, my = 0, smx = 0, smy = 0, forced = false;
@@ -354,27 +374,27 @@ const cap = document.getElementById('d3cap'), nameEl = document.getElementById('
 function caption() { const L = DV.lang, e = EXH[cur]; nameEl.textContent = (e[L] || e.ru)[0]; descEl.textContent = (e[L] || e.ru)[1]; cnt.textContent = `${cur + 1} / ${EXH.length}`; }
 function go(i) {
   cur = (i + EXH.length) % EXH.length; camXT = cur * SP; forced = false; obText();
-  doors.forEach((d, k) => d.target = 0);
+  doors.forEach(d => setOpen(d, 0));
   cap.classList.remove('in'); void cap.offsetWidth; caption(); cap.classList.add('in');
-  clearTimeout(go.t); go.t = setTimeout(() => { doors[cur].target = RM ? .35 : .55; }, RM ? 0 : 700);
+  clearTimeout(go.t); go.t = setTimeout(() => setOpen(doors[cur], RM ? .35 : .55), RM ? 0 : 700);
 }
 document.getElementById('d3prev').onclick = () => go(cur - 1);
 document.getElementById('d3next').onclick = () => go(cur + 1);
 const ob = document.getElementById('d3open');
 const obText = () => { ob.textContent = DV.L()[forced ? 'close3d' : 'open3d']; };
-ob.onclick = () => { forced = !forced; doors[cur].target = forced ? 1.45 : .55; obText(); };
+ob.onclick = () => { forced = !forced; setOpen(doors[cur], forced ? 1.45 : .55); obText(); };
 document.getElementById('d3try').onclick = () => DV.apply(EXH[cur]);
 host.tabIndex = 0;
 host.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
 let sx = null;
 host.addEventListener('pointerdown', e => { sx = e.clientX; });
 host.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); else { const r = host.getBoundingClientRect(); if (Math.abs(e.clientX - r.left - r.width / 2) < r.width * .2) document.getElementById('d3open').click(); } });
-addEventListener('pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
+addEventListener('pointermove', e => { if (!visible) return; mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
 DV.onLang.push(caption, obText);
 
 function resize() {
-  const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h);
-  cam.aspect = w / h; cam.fov = w / h < .8 ? 46 : 34; cam.updateProjectionMatrix();
+  const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false);
+  cam.aspect = w / h; cam.fov = w / h < .8 ? 46 : 34; cam.updateProjectionMatrix(); dirty = 3;
 }
 new ResizeObserver(resize).observe(host); resize();
 
@@ -385,19 +405,35 @@ function frame(now) {
   if (!visible || document.hidden) { last = now; return; }
   const dt = Math.min((now - last) / 1000, .05); last = now;
   const intro = Math.min((now - t0) / 2400, 1), ease = 1 - Math.pow(1 - intro, 3);
-  camX += (camXT - camX) * Math.min(1, dt * 3.2);
-  smx += (mx - smx) * dt * 2; smy += (my - smy) * dt * 2;
-  const narrow = cam.aspect < .8, dist = (narrow ? 5.3 : 5.2) + (RM ? 0 : (1 - ease) * 1.6);
-  cam.position.set(camX + smx * .5 + (narrow ? 0 : -.75), 1.3 - smy * .25, dist);
-  cam.lookAt(camX + (narrow ? 0 : -.75) + smx * .15, narrow ? .82 : 1.0, 0);
-  doors.forEach((d, k) => {
-    d.open += (d.target - d.open) * Math.min(1, dt * 2.2);
-    d.pivot.rotation.y = d.open * (d.hinge === 'L' ? 1 : -1) * .9;
+  let moving = intro < 1 || dirty > 0;
+  const k = 1 - Math.exp(-dt * 4); // плавное, не зависящее от частоты кадров сглаживание
+  if (Math.abs(camXT - camX) > 1e-4) { camX += (camXT - camX) * k; moving = true; } else camX = camXT;
+  const ks = 1 - Math.exp(-dt * 2.5);
+  if (Math.abs(mx - smx) + Math.abs(my - smy) > 1e-4) { smx += (mx - smx) * ks; smy += (my - smy) * ks; moving = true; }
+  let shadows = false;
+  doors.forEach(d => {
+    // ручка: нажата с момента команды и пока полотно трогается с места
+    const held = now < d.at + 220 || (d.want < d.open && d.open < .06 && d.open > .002);
+    const pt = held ? 1 : 0;
+    if (Math.abs(pt - d.press) > 1e-3) { d.press += (pt - d.press) * (1 - Math.exp(-dt * (pt ? 16 : 9))); shadows = moving = true; } else d.press = pt;
+    for (const l of d.hw.levers) { if (l.userData.knob) l.rotation.z = -d.press * 1.1 * d.hw.side; else l.rotation.z = d.press * .5 * d.hw.side; }
+    d.hw.latch.position.x = d.hw.latch.userData.x0 - d.hw.latch.userData.side * .011 * d.press;
+    const tgt = now >= d.at ? d.want : d.open;
+    if (Math.abs(tgt - d.open) > 1e-4) {
+      // мягкий разгон и торможение полотна
+      d.vel = (d.vel || 0) + ((tgt - d.open) * 9 - (d.vel || 0) * 5.2) * dt; d.open += d.vel * dt; shadows = moving = true;
+      d.pivot.rotation.y = d.open * (d.hinge === 'L' ? 1 : -1) * .9;
+    } else if (d.vel) { d.vel = 0; d.open = tgt; d.pivot.rotation.y = d.open * (d.hinge === 'L' ? 1 : -1) * .9; shadows = moving = true; }
   });
-  const dc = doors[cur]; bulb.position.x = camX; bulb.intensity = Math.min(1, dc.open) * 4;
+  if (!moving) return;
+  dirty = Math.max(0, dirty - 1);
+  const narrow = cam.aspect < .8, dist = (narrow ? 5.3 : 5.2) + (RM ? 0 : (1 - ease) * 1.6);
+  cam.position.set(camX + smx * .25 + (narrow ? 0 : -.75), 1.3 - smy * .12, dist);
+  cam.lookAt(camX + (narrow ? 0 : -.75) + smx * .08, narrow ? .82 : 1.0, 0);
+  const dc = doors[cur]; bulb.position.x = cur * SP; bulb.intensity = Math.min(1, Math.max(0, dc.open)) * 4;
   spot.position.x = camX; spot.target.position.set(camX, .9, 0);
-  key.position.x = camX - 2.5; key.target.position.set(camX, 1, 0);
-  composer ? composer.render() : renderer.render(scene, cam);
+  if (shadows || dirty) renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, cam);
 }
 host.classList.add('ready'); caption(); requestAnimationFrame(frame);
 setTimeout(() => go(0), RM ? 0 : 900);
